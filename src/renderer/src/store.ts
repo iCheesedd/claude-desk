@@ -1,0 +1,337 @@
+import { useSyncExternalStore } from 'react'
+import { formatShell, parseShell } from '../../shared/shell'
+import type { Activity, Api, AppEvent, Capabilities, Mode, Msg, PermissionAsk, SessionRow } from '../../shared/types'
+
+declare global {
+  interface Window {
+    api: Api
+  }
+}
+export const api = window.api
+
+export interface Conv {
+  id: string
+  cwd: string
+  msgs: Msg[]
+  loaded: boolean
+  isNew: boolean
+  running: boolean
+  /** True once this app has driven the conversation, so events keep it current. */
+  driven: boolean
+  streaming: string
+  asks: PermissionAsk[]
+  queue: string[]
+  draft: string
+  mode: string
+  model: string
+  error?: string
+}
+
+export type Pane = { id: string; /** Share of the width. */ size: number } & (
+  | { kind: 'chat'; conv: string }
+  | { kind: 'terminal'; cwd: string }
+)
+
+interface State {
+  rows: SessionRow[]
+  convs: Record<string, Conv>
+  panes: Pane[]
+  focus: string | null
+  /** The chat you used last. Conversations open in its pane. */
+  chatPane: string | null
+  /** The conversation in that pane. */
+  current: string | null
+  activity: Record<string, Activity>
+  showActivity: boolean
+  caps: Capabilities
+  toast?: string
+}
+
+let state: State = {
+  rows: [], convs: {}, panes: [], focus: null, chatPane: null, current: null,
+  activity: {}, showActivity: localStorage.getItem('activity') === 'yes', caps: { models: [], commands: [] }
+}
+const listeners = new Set<() => void>()
+const set = (patch: Partial<State>): void => {
+  state = { ...state, ...patch }
+  listeners.forEach((l) => l())
+}
+export const useStore = (): State =>
+  useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => state)
+
+const patchConv = (id: string, patch: Partial<Conv> | ((c: Conv) => Partial<Conv>)): void => {
+  const c = state.convs[id]
+  if (!c) return
+  set({ convs: { ...state.convs, [id]: { ...c, ...(typeof patch === 'function' ? patch(c) : patch) } } })
+}
+
+const newConv = (id: string, cwd: string, extra: Partial<Conv> = {}): Conv => ({
+  id, cwd, msgs: [], loaded: false, isNew: false, running: false, driven: false, streaming: '', asks: [], queue: [], draft: '',
+  mode: localStorage.getItem('mode') ?? 'default',
+  model: localStorage.getItem('model') ?? '',
+  ...extra
+})
+
+const errorText = (e: unknown): string =>
+  (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '\w+': (Error: )?/, '')
+
+/** Run something the user asked for; if it fails, say so. */
+export async function attempt(fn: () => Promise<unknown>): Promise<void> {
+  try {
+    await fn()
+  } catch (e) {
+    toast(errorText(e))
+  }
+}
+
+let toastTimer = 0
+export function toast(text: string): void {
+  set({ toast: text })
+  clearTimeout(toastTimer)
+  toastTimer = window.setTimeout(() => set({ toast: undefined }), 5000)
+}
+
+const loadedAt = new Map<string, number>()
+
+async function refresh(): Promise<void> {
+  const rows = await api.listSessions()
+  set({ rows })
+  // Follow along when the open conversation is being written by a terminal.
+  for (const pane of state.panes) {
+    if (pane.kind !== 'chat') continue
+    const row = rows.find((r) => r.id === pane.conv)
+    const conv = state.convs[pane.conv]
+    if (row && conv?.loaded && !conv.driven && (loadedAt.get(row.id) ?? 0) < row.lastModified) await load(row.id)
+  }
+}
+
+async function load(id: string): Promise<void> {
+  loadedAt.set(id, state.rows.find((r) => r.id === id)?.lastModified ?? 0)
+  const msgs = await api.transcript(id)
+  if (!state.convs[id]?.driven) patchConv(id, { msgs, loaded: true })
+}
+
+function layout(panes: Pane[], focus: string | null): void {
+  const is = (id: string | null) => (p: Pane) => p.id === id && p.kind === 'chat'
+  const chat = panes.find(is(focus)) ?? panes.find(is(state.chatPane)) ?? panes.find((p) => p.kind === 'chat')
+  set({ panes, focus, chatPane: chat?.id ?? null, current: chat?.kind === 'chat' ? chat.conv : null })
+  localStorage.setItem('panes', JSON.stringify(panes))
+}
+
+function addPane(content: { kind: 'chat'; conv: string } | { kind: 'terminal'; cwd: string }): void {
+  const size = state.panes.length ? state.panes.reduce((n, p) => n + p.size, 0) / state.panes.length : 1
+  const pane: Pane = { id: crypto.randomUUID(), size, ...content }
+  const after = state.panes.findIndex((p) => p.id === state.focus)
+  layout(state.panes.toSpliced(after < 0 ? state.panes.length : after + 1, 0, pane), pane.id)
+}
+
+/** Put a conversation on screen. Each one is only ever in one pane. */
+function show(conv: string, beside: boolean): void {
+  const existing = state.panes.find((p) => p.kind === 'chat' && p.conv === conv)
+  if (existing) layout(state.panes, existing.id)
+  else if (beside || !state.chatPane) addPane({ kind: 'chat', conv })
+  else layout(state.panes.map((p) => (p.id === state.chatPane ? { id: p.id, size: p.size, kind: 'chat', conv } : p)), state.chatPane)
+}
+
+export function focusPane(id: string): void {
+  if (state.focus !== id) layout(state.panes, id)
+}
+
+export async function closePane(id: string): Promise<void> {
+  const pane = state.panes.find((p) => p.id === id)
+  if (!pane || (pane.kind === 'terminal' && !(await api.termClose(id)))) return
+  removePane(id)
+}
+
+function removePane(id: string): void {
+  const i = state.panes.findIndex((p) => p.id === id)
+  if (i < 0) return
+  const panes = state.panes.toSpliced(i, 1)
+  layout(panes, state.focus === id ? (panes[Math.min(i, panes.length - 1)]?.id ?? null) : state.focus)
+}
+
+export function resizePanes(sizes: Record<string, number>): void {
+  layout(state.panes.map((p) => ({ ...p, size: sizes[p.id] ?? p.size })), state.focus)
+}
+
+/** Folder of the pane in use, for things opened next to it. */
+export function currentFolder(): string | undefined {
+  const pane = state.panes.find((p) => p.id === state.focus)
+  if (pane?.kind === 'terminal') return pane.cwd
+  return state.current ? state.convs[state.current]?.cwd : undefined
+}
+
+export const openTerminal = (cwd: string): void => addPane({ kind: 'terminal', cwd })
+
+export function toggleActivity(): void {
+  localStorage.setItem('activity', state.showActivity ? 'no' : 'yes')
+  set({ showActivity: !state.showActivity })
+}
+
+const termListeners = new Map<string, (data: string) => void>()
+export function onTermData(id: string, fn: (data: string) => void): () => void {
+  termListeners.set(id, fn)
+  return () => termListeners.delete(id)
+}
+
+export async function open(id: string, beside = false, extra: Partial<Conv> = {}): Promise<void> {
+  if (!state.convs[id]) {
+    const row = state.rows.find((r) => r.id === id)
+    if (!row) return
+    set({ convs: { ...state.convs, [id]: newConv(id, row.cwd, extra) } })
+  }
+  show(id, beside)
+  if (!state.convs[id].driven && !state.convs[id].isNew) await load(id)
+}
+
+export function startNew(cwd: string, draft = '', beside = false): void {
+  const id = crypto.randomUUID()
+  set({ convs: { ...state.convs, [id]: newConv(id, cwd, { isNew: true, loaded: true, draft }) } })
+  show(id, beside)
+}
+
+export async function startNewInFolder(): Promise<void> {
+  const cwd = await api.pickFolder()
+  if (cwd) startNew(cwd)
+}
+
+export async function fork(id: string, upTo?: string, draft = '', beside = false): Promise<void> {
+  const from = state.convs[id]
+  const forkId = await api.fork(id, upTo)
+  await refresh()
+  await open(forkId, beside, { draft, mode: from?.mode, model: from?.model })
+}
+
+export const setDraft = (id: string, draft: string): void => patchConv(id, { draft })
+
+export async function send(id: string, text: string): Promise<void> {
+  const c = state.convs[id]
+  if (!c) return
+  if (c.running) {
+    patchConv(id, (c) => ({ queue: [...c.queue, text] }))
+    return
+  }
+  const uuid = crypto.randomUUID()
+  const shell = parseShell(text)
+  const command = shell && 'command' in shell ? shell.command : undefined
+  const content = command === undefined ? text : formatShell(command)
+  patchConv(id, { msgs: [...c.msgs, { uuid, role: 'user', content }], running: true, driven: true, error: undefined })
+  try {
+    await api.send({ sessionId: id, cwd: c.cwd, text, command, uuid, isNew: c.isNew, mode: c.mode as Mode, model: c.model })
+  } catch (e) {
+    patchConv(id, (c) => ({ running: false, error: errorText(e), msgs: c.msgs.filter((m) => m.uuid !== uuid), draft: c.draft || text }))
+  }
+}
+
+const takeBackQueue = (c: Conv): Partial<Conv> => ({
+  queue: [],
+  draft: [...c.queue, c.draft].filter(Boolean).join('\n\n')
+})
+
+export async function stop(id: string): Promise<void> {
+  patchConv(id, takeBackQueue) // stopping should not immediately start the next prompt
+  await api.interrupt(id)
+}
+
+export function unqueue(id: string, index: number): void {
+  patchConv(id, (c) => ({ queue: c.queue.filter((_, i) => i !== index) }))
+}
+
+export function setMode(id: string, mode: Mode): void {
+  localStorage.setItem('mode', mode)
+  const before = state.convs[id]?.mode
+  patchConv(id, { mode })
+  void attempt(async () => {
+    try {
+      await api.setMode(id, mode)
+    } catch (e) {
+      patchConv(id, { mode: before })
+      throw e
+    }
+  })
+}
+
+export function setModel(id: string, model: string): void {
+  localStorage.setItem('model', model)
+  patchConv(id, { model })
+  void attempt(() => api.setModel(id, model))
+}
+
+function onEvent(e: AppEvent): void {
+  switch (e.kind) {
+    case 'activity':
+      set({ activity: { ...state.activity, [e.sessionId]: e.activity } })
+      return
+    case 'term-data':
+      termListeners.get(e.id)?.(e.data)
+      return
+    case 'term-exit':
+      removePane(e.id)
+      return
+    case 'sessions-changed':
+      void attempt(refresh)
+      return
+    case 'message':
+      patchConv(e.sessionId, (c) => {
+        const drop = new Set([...(e.supersedes ?? []), e.message.uuid])
+        return {
+          msgs: [...c.msgs.filter((m) => !drop.has(m.uuid)), e.message],
+          ...(e.message.role === 'user' ? { streaming: '' } : {}),
+          ...(e.message.role === 'assistant' ? { streaming: '', isNew: false } : {})
+        }
+      })
+      return
+    case 'delta':
+      patchConv(e.sessionId, (c) => ({ streaming: c.streaming + e.text }))
+      return
+    case 'shell-output':
+      patchConv(e.sessionId, { streaming: e.text })
+      return
+    case 'running':
+      patchConv(e.sessionId, { running: true })
+      return
+    case 'idle': {
+      patchConv(e.sessionId, (c) => ({
+        running: false,
+        streaming: '',
+        asks: [],
+        ...(e.error ? { error: e.error, ...takeBackQueue(c) } : { isNew: false })
+      }))
+      const [next, ...rest] = state.convs[e.sessionId]?.queue ?? []
+      if (next) {
+        patchConv(e.sessionId, { queue: rest })
+        void send(e.sessionId, next)
+      }
+      return
+    }
+    case 'mode':
+      patchConv(e.sessionId, { mode: e.mode })
+      return
+    case 'ask':
+      patchConv(e.ask.sessionId, (c) => ({ asks: [...c.asks, e.ask] }))
+      return
+    case 'ask-closed':
+      patchConv(e.sessionId, (c) => ({ asks: c.asks.filter((a) => a.requestId !== e.requestId) }))
+  }
+}
+
+export function init(): void {
+  api.onEvent(onEvent)
+  void attempt(async () => {
+    await refresh()
+    const saved: Pane[] = JSON.parse(localStorage.getItem('panes') ?? '[]')
+    for (const p of saved) {
+      if (p.kind === 'terminal') openTerminal(p.cwd)
+      else await open(p.conv, true).catch(() => {}) // skipped if it no longer exists
+    }
+    const sizes = state.panes.length === saved.length ? saved.map((p) => p.size) : []
+    layout(state.panes.map((p, i) => ({ ...p, size: sizes[i] ?? p.size })), state.panes[0]?.id ?? null)
+    if (state.panes.length) return
+    const latest = state.rows.filter((r) => !r.archived).sort((a, b) => b.lastModified - a.lastModified)[0]
+    if (latest) await open(latest.id)
+  })
+  api.capabilities().then(
+    (caps) => set({ caps }),
+    (e) => toast(`Claude Code could not start: ${errorText(e)}`)
+  )
+}
