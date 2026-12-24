@@ -11,7 +11,7 @@ const MODES: Record<Mode, string> = {
 }
 
 export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): React.JSX.Element {
-  const { caps, activity, showActivity } = useStore()
+  const { caps, activity, showActivity, composeTick } = useStore()
   const background = activity[conv.id]?.tasks.filter((t) => t.background && t.status === 'running').length ?? 0
   const ref = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -19,7 +19,7 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
     if (!focused) return // another pane is in use
     el.focus()
     el.setSelectionRange(el.value.length, el.value.length)
-  }, [conv.id])
+  }, [conv.id, composeTick])
   useEffect(() => {
     const el = ref.current!
     el.style.height = 'auto'

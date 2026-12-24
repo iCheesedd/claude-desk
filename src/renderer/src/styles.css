@@ -65,7 +65,22 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .badge { font-size: 11.5px; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fork); flex: none; }
 .dot.asking { background: var(--accent); }
-.archived-toggle { padding: 10px 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.sidebar-bottom { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.usage-total { flex: 1 0 100%; border: 0; background: none; padding: 2px 0; font-size: inherit; text-align: left; color: inherit; }
+.usage-total:hover { color: var(--text); text-decoration: underline; }
+.usage { width: min(820px, 92vw); max-height: 80vh; margin: auto; padding: 14px 18px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 40px rgb(0 0 0 / 0.3); }
+.usage[open] { display: flex; flex-direction: column; }
+.usage::backdrop { background: rgb(0 0 0 / 0.15); }
+.usage header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.usage h2 { margin: 0; font-size: 16px; }
+.usage-table { overflow: auto; min-height: 0; }
+.usage table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.usage th, .usage td { padding: 5px 0 5px 14px; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; white-space: nowrap; }
+.usage td { font-variant-numeric: tabular-nums; }
+.usage th:first-child { width: 100%; max-width: 0; padding-left: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.usage thead { position: sticky; top: 0; background: var(--raised); }
+.usage thead tr:first-child { font-size: 12.5px; color: var(--muted); }
+.usage .all > *, .usage td:last-child { font-weight: 600; }
 
 .app.with-activity { grid-template-columns: 280px minmax(0, 1fr) 320px; }
 main { display: flex; min-width: 0; min-height: 0; overflow-x: auto; }

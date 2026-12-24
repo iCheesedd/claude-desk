@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { openFile } from './editor/tabs'
 import { toolSummary } from '../../shared/tools'
 import type { Block, SessionRow } from '../../shared/types'
 import { api, attempt, fork, open, startNew } from './store'
@@ -48,13 +49,28 @@ function resultText(content: unknown): string {
   return s.length > LIMIT ? `${s.slice(0, LIMIT)}\n… ${s.length - LIMIT} more characters` : s
 }
 
-function Tool({ use, result, active }: { use: Block; result?: Block; active: boolean }): React.JSX.Element {
+const CHANGES_FILES = ['Edit', 'Write']
+
+function Tool({ use, result, active, convId }: { use: Block; result?: Block; active: boolean; convId: string }): React.JSX.Element {
   const state = result ? (result.is_error ? 'failed' : 'done') : active ? 'running' : 'stopped'
+  const path = typeof use.input?.file_path === 'string' ? use.input.file_path : undefined
+  const changed = state === 'done' && CHANGES_FILES.includes(use.name ?? '')
   return (
     <details className={`tool ${state}`}>
       <summary>
         <span className="tool-state" aria-label={state} />
         <b>{use.name}</b> <span className="tool-summary">{toolSummary(use.input)}</span>
+        {path && state !== 'failed' && (
+          <button
+            className="tool-open"
+            onClick={(e) => {
+              e.preventDefault() // don't unfold the row as well
+              openFile(path, changed ? { edit: { session: convId, tool: use.id! } } : {})
+            }}
+          >
+            {changed ? 'See change' : 'Open file'}
+          </button>
+        )}
       </summary>
       <div className="tool-body">
         <ToolInput input={use.input} />
@@ -115,7 +131,7 @@ export const TurnView = memo(
             if (b.type === 'thinking' && b.thinking?.trim()) {
               return <details key={key} className="thinking"><summary>Thinking</summary><Md text={b.thinking} /></details>
             }
-            if (b.type === 'tool_use' || b.type === 'server_tool_use') return <Tool key={key} use={b} result={results.get(b.id!)} active={active} />
+            if (b.type === 'tool_use' || b.type === 'server_tool_use') return <Tool key={key} use={b} result={results.get(b.id!)} active={active} convId={convId} />
             return null
           })
         )}

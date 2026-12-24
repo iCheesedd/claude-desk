@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Activity, Proc, Task } from '../../shared/types'
 import { api, attempt, open, toggleActivity, useStore } from './store'
+import { compact } from './Usage'
 
 const EMPTY: Activity = { steps: [], tasks: [], hooks: [] }
 
@@ -11,7 +12,6 @@ function duration(ms: number): string {
   if (s < 86_400) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
   return `${Math.floor(s / 86_400)}d ${Math.floor((s % 86_400) / 3600)}h`
 }
-const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
 
 export function ActivityPanel(): React.JSX.Element {
   const { rows, convs, activity, current } = useStore()

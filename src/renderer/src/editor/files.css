@@ -1,0 +1,22 @@
+.file { display: flex; align-items: center; border-radius: 6px; }
+.file:hover { background: light-dark(#e6e2d8, #24221f); }
+.file.current { background: light-dark(#ddd8cb, #34312d); }
+.file-main { flex: 1; min-width: 0; border: 0; background: none; padding: 3px 4px 3px 15px; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.file .row-action { display: none; opacity: 1; padding: 0 8px; }
+.file:hover .row-action, .file:focus-within .row-action { display: block; }
+.file:hover .mark { display: none; }
+.mark { font-size: 12px; padding-right: 10px; }
+.file.new, .folder.new { color: var(--good); }
+.file.changed, .folder.changed { color: light-dark(#8a6100, #d9b26a); }
+.name-input { flex: 1; min-width: 0; margin: 1px 6px 1px 12px; padding: 1px 6px !important; }
+.palette { width: min(640px, 90vw); margin: 70px auto auto; padding: 8px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 40px rgb(0 0 0 / 0.3); }
+.palette::backdrop { background: rgb(0 0 0 / 0.15); }
+.palette input { width: 100%; padding: 7px 10px !important; }
+.palette ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 52vh; overflow-y: auto; }
+.palette li button { display: flex; align-items: baseline; gap: 12px; width: 100%; border: 0; background: none; padding: 4px 10px; text-align: left; }
+.palette li button > * { overflow: hidden; text-overflow: ellipsis; }
+.palette li button > :last-child { flex: 1 1 0; min-width: 30%; font-size: 12.5px; text-align: right; }
+.palette li button > :first-child { flex: 0 1 auto; }
+.palette .selected, .palette li button:hover { background: light-dark(#ece8de, #3a3733); }
+.tool-open { border: 0; background: none; padding: 0 6px; font-size: 12.5px; color: var(--fork); opacity: 0; }
+.tool summary:hover .tool-open, .tool-open:focus-visible, .tool[open] .tool-open { opacity: 1; }

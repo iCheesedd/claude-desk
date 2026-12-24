@@ -1,11 +1,18 @@
-import { Fragment, useEffect, useRef } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ActivityPanel } from './Activity'
 import { Chat } from './Chat'
+import { Palette } from './editor/Palette'
 import { Sidebar } from './Sidebar'
 import { attempt, focusPane, init, resizePanes, startNewInFolder, useStore, type Pane } from './store'
 import { TerminalPane } from './TerminalPane'
 import './styles.css'
+import './editor/files.css'
+
+// Loaded the first time you open a file.
+const EditorPane = lazy(() => import('./editor/EditorPane'))
+
+const NAMES = { chat: 'Conversation', terminal: 'Terminal', editor: 'Editor' }
 
 const MIN_WIDTH = 280
 
@@ -43,7 +50,7 @@ function Divider({ left, right }: { left: Pane; right: Pane }): React.JSX.Elemen
 }
 
 function App(): React.JSX.Element {
-  const { convs, panes, focus, showActivity, toast } = useStore()
+  const { convs, panes, focus, showActivity, palette, toast } = useStore()
   useEffect(init, [])
   return (
     <div className={`app ${showActivity ? 'with-activity' : ''}`}>
@@ -55,12 +62,14 @@ function App(): React.JSX.Element {
             <section
               className={`pane ${p.id === focus ? 'focused' : ''}`}
               style={{ flexGrow: p.size }}
-              aria-label={p.kind === 'chat' ? 'Conversation' : 'Terminal'}
+              aria-label={NAMES[p.kind]}
               onPointerDownCapture={() => focusPane(p.id)}
               onFocusCapture={() => focusPane(p.id)}
             >
               {p.kind === 'terminal' ? (
                 <TerminalPane id={p.id} cwd={p.cwd} focused={p.id === focus} />
+              ) : p.kind === 'editor' ? (
+                <Suspense fallback={<p className="muted pad">Opening…</p>}><EditorPane pane={p} focused={p.id === focus} /></Suspense>
               ) : (
                 convs[p.conv] && <Chat conv={convs[p.conv]} pane={p.id} focused={p.id === focus} />
               )}
@@ -75,6 +84,7 @@ function App(): React.JSX.Element {
         )}
       </main>
       {showActivity && <ActivityPanel />}
+      {palette && <Palette key={palette.mode} {...palette} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   )

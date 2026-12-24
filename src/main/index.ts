@@ -4,9 +4,10 @@ import path from 'node:path'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell } from 'electron'
 import { archiveSession, forkSession, renameSession, unarchiveSession } from '@anthropic-ai/claude-agent-sdk'
 import type { Api, AppEvent, Proc } from '../shared/types'
+import { createEditor } from './editor'
 import { loadCapabilities, Runner } from './runner'
 import { ownClaudes, processesFor } from './processes'
-import { openSessions, projectsDir, sessionRows, subfolders, transcript } from './sessions'
+import { openSessions, projectsDir, sessionRows, transcript } from './sessions'
 import { Terminals } from './terminals'
 
 // When started from inside a Claude Code session, don't let our sessions think they're its children.
@@ -26,11 +27,13 @@ const emit = (e: AppEvent): void => {
 }
 const runner = new Runner(emit)
 const terminals = new Terminals(emit)
+const editor = createEditor(emit, () => win!)
 
 const processes = async (): Promise<Record<string, Proc[]>> =>
   processesFor(new Map([...(await openSessions()), ...(await ownClaudes(runner.liveIds()))]))
 
 const api: Omit<Api, 'onEvent'> = {
+  ...editor.api,
   listSessions: () => sessionRows(runner.owns),
   transcript,
   fork: async (id, upTo) => (await forkSession(id, { upToMessageId: upTo })).sessionId,
@@ -40,7 +43,6 @@ const api: Omit<Api, 'onEvent'> = {
     const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'createDirectory'] })
     return r.filePaths[0] ?? null
   },
-  subfolders,
   showFolder: async (dir) => {
     const error = await shell.openPath(dir)
     if (error) throw new Error(error)
@@ -138,15 +140,18 @@ function createWindow(): void {
     openOutside(e.url)
   })
   win.on('close', (e) => {
-    const claudeBusy = runner.anyRunning()
-    if (!claudeBusy && !terminals.anyBusy()) return
+    const unsaved = editor.unsaved()
+    const reasons = [
+      unsaved.length > 0 && `Unsaved changes will be lost: ${unsaved.join(', ')}.`,
+      runner.anyRunning() && 'Claude is still working. Its reply and background tasks will stop. The conversation so far is saved, and you can resume it later.',
+      terminals.anyBusy() && 'A terminal is still running something, which will end.'
+    ].filter((r) => r !== false)
+    if (!reasons.length) return
     const choice = dialog.showMessageBoxSync(win!, {
       type: 'question',
-      message: claudeBusy ? 'Claude is still working' : 'A terminal is still running something',
-      detail: claudeBusy
-        ? 'Quitting stops it, along with its background tasks and any open terminals. The conversation so far is saved, and you can resume it later.'
-        : 'Quitting ends it.',
-      buttons: ['Keep working', 'Quit'],
+      message: 'Quit Claude Desk?',
+      detail: reasons.join('\n\n'),
+      buttons: ['Go back', 'Quit'],
       defaultId: 0,
       cancelId: 0
     })
@@ -190,6 +195,7 @@ if (!app.requestSingleInstanceLock()) {
       const procs = await processesFor(own).catch((): Record<string, Proc[]> => ({}))
       runner.closeAll()
       terminals.closeAll()
+      editor.close()
       for (const p of Object.values(procs).flat()) {
         if (p.main || p.detached) continue
         try {

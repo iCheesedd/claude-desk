@@ -2,10 +2,12 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { Api, AppEvent } from '../shared/types'
 
 const methods = [
-  'listSessions', 'transcript', 'fork', 'rename', 'archive', 'pickFolder', 'subfolders', 'showFolder', 'capabilities',
+  'listSessions', 'transcript', 'fork', 'rename', 'archive', 'pickFolder', 'showFolder', 'capabilities',
   'send', 'interrupt', 'setMode', 'setModel', 'reply', 'copy', 'clipboard',
   'stopTask', 'taskOutput', 'processes', 'endProcess',
-  'termOpen', 'termWrite', 'termDrawn', 'termResize', 'termClose'
+  'termOpen', 'termWrite', 'termDrawn', 'termResize', 'termClose',
+  'listFolder', 'readFile', 'writeFile', 'createFile', 'createFolder', 'renamePath', 'trash', 'watchFiles',
+  'gitHead', 'gitChanges', 'editDetails', 'findFiles', 'searchText', 'askSave', 'setUnsaved', 'serverFor', 'lspSend'
 ] as const satisfies readonly (keyof Api)[]
 
 contextBridge.exposeInMainWorld('api', {

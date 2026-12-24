@@ -17,7 +17,7 @@ the last build, so after changing the code run `npm run build`.
 
 The sidebar shows the folders you have used Claude in. Expand one to see its subfolders and conversations.
 Press **+** on any folder to start a conversation there, or use **⋯** (or right-click) for the full menu.
-Hidden folders and `node_modules` are left out unless they hold a conversation.
+Hidden folders are left out unless they hold a conversation; tick **Show hidden** at the bottom to list everything except `node_modules` and `__pycache__`.
 
 ## Split view, terminals and activity
 
@@ -38,6 +38,29 @@ Hidden folders and `node_modules` are left out unless they hold a conversation.
 
 Forking copies the conversation, not your files: every branch works in the same folder.
 
+## Editing files
+
+The sidebar lists files as well as folders. Click one to open it in an editor pane; right-click for more.
+The editor is Monaco, the one inside VS Code, so its shortcuts apply. F1 lists every command.
+
+- **Markdown** files can be shown as text, as a page, or both side by side.
+- **Changes** compares a file with the last git commit. The button beside each change undoes it.
+  **Review changes** on a folder opens every changed file this way.
+- **See change** on one of Claude's edits in a chat shows exactly what that edit did.
+- **Ctrl+L** puts the selected lines in the chat's message box.
+- If Claude changes a file you have open, the editor updates. If you have unsaved edits, it asks and overwrites nothing.
+
+Python and TypeScript have completion, errors, go to definition, find references and rename through language servers.
+To add a language, add an entry to `src/main/editor/languages.ts`. Rust is listed and starts working once
+rust-analyzer is installed.
+
+## Token usage
+
+The bottom of the sidebar shows the tokens used by all chats, and the top of each chat shows its own. Click the total for
+the full list. It's counted from the conversations Claude Code saves on this computer, sub-agents included, so deleted
+chats and claude.ai aren't part of it. Each reply counts once, in the chat that made it, so forks don't count their
+parent's history again.
+
 ## Running commands
 
 Start a message with `!` to run it in your own shell, in the conversation's folder: `!git status`,
@@ -47,7 +70,8 @@ keyboard input, so `sudo` prompts and editors won't work. Esc stops a running co
 
 ## Keys
 
-Enter send · Shift+Enter new line · Esc stop · Ctrl+N new conversation · Ctrl+K search · Ctrl+\ split · Ctrl+` terminal · Ctrl+J activity · Ctrl+Shift+W close pane · Tab complete a /command
+Enter send · Shift+Enter new line · Esc stop · Ctrl+N new conversation · Ctrl+K search · Ctrl+\ split · Ctrl+` terminal · Ctrl+J activity · Ctrl+Shift+W close pane ·
+Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close tab · Ctrl+L ask Claude · F12 definition · F2 rename · Tab complete a /command
 
 ## Good to know
 
@@ -57,6 +81,9 @@ Enter send · Shift+Enter new line · Esc stop · Ctrl+N new conversation · Ctr
 
 ## Layout
 
+- `src/main/editor/`: files, git, search and language servers
+- `src/renderer/src/editor/`: tabs, documents, the editor views and the language server client
+- `src/main/usage.ts`, `src/renderer/src/Usage.tsx`: token counts
 - `src/main/activity.ts`, `src/main/processes.ts`: what Claude is doing, and the processes behind it
 - `src/main/terminals.ts`: terminal panes
 - `src/main/sessions.ts`: reads conversations and where forks came from

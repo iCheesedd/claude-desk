@@ -1,3 +1,5 @@
+import type { EditorApi, EditorEvent } from './editor'
+import type { Usage } from './usage'
 import type { ModelInfo, PermissionMode, PermissionUpdate, SlashCommand } from '@anthropic-ai/claude-agent-sdk'
 
 export type Mode = Exclude<PermissionMode, 'bypassPermissions' | 'dontAsk'>
@@ -16,6 +18,7 @@ export interface SessionRow {
   cwd: string
   lastModified: number
   archived: boolean
+  usage: Usage
   forkedFrom?: ForkOrigin
   /** Pid of another Claude Code process that has this conversation open. */
   openElsewhere?: number
@@ -114,6 +117,7 @@ export interface Proc {
 }
 
 export type AppEvent =
+  | EditorEvent
   | { kind: 'activity'; sessionId: string; activity: Activity }
   | { kind: 'term-data'; id: string; data: string }
   | { kind: 'term-exit'; id: string }
@@ -128,15 +132,13 @@ export type AppEvent =
   | { kind: 'ask'; ask: PermissionAsk }
   | { kind: 'ask-closed'; sessionId: string; requestId: string }
 
-export interface Api {
+export interface Api extends EditorApi {
   listSessions(): Promise<SessionRow[]>
   transcript(sessionId: string): Promise<Msg[]>
   fork(sessionId: string, upTo?: string): Promise<string>
   rename(sessionId: string, title: string): Promise<void>
   archive(sessionId: string, archived: boolean): Promise<void>
   pickFolder(): Promise<string | null>
-  /** Full paths of the folders directly inside `dir`. */
-  subfolders(dir: string): Promise<string[]>
   showFolder(dir: string): Promise<void>
   capabilities(): Promise<Capabilities>
   send(req: SendRequest): Promise<void>

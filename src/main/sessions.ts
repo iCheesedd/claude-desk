@@ -5,7 +5,9 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { getSessionMessages, listSessions } from '@anthropic-ai/claude-agent-sdk'
 import { readShell } from '../shared/shell'
+import { sumUsage } from '../shared/usage'
 import type { Block, ForkOrigin, Msg, SessionRow } from '../shared/types'
+import { usageByChat } from './usage'
 
 export const configDir = process.env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude')
 export const projectsDir = path.join(configDir, 'projects')
@@ -88,7 +90,7 @@ export async function openSessions(): Promise<Map<string, number>> {
 }
 
 export async function sessionRows(isOurs: (id: string) => boolean): Promise<SessionRow[]> {
-  const [infos, files, open] = await Promise.all([listSessions(), sessionFiles(), openSessions()])
+  const [infos, files, open, usage] = await Promise.all([listSessions(), sessionFiles(), openSessions(), usageByChat(projectsDir)])
   return Promise.all(
     infos.map(async (s) => {
       const file = files.get(s.sessionId)
@@ -100,6 +102,7 @@ export async function sessionRows(isOurs: (id: string) => boolean): Promise<Sess
         cwd: s.cwd ?? homedir(),
         lastModified: s.lastModified,
         archived: s.archived ?? false,
+        usage: usage.get(s.sessionId) ?? sumUsage([]),
         forkedFrom,
         openElsewhere: isOurs(s.sessionId) ? undefined : open.get(s.sessionId)
       }
@@ -118,11 +121,24 @@ export async function transcript(id: string): Promise<Msg[]> {
     }))
 }
 
-/** Folders directly inside `dir`, leaving out hidden ones and node_modules. */
-export async function subfolders(dir: string): Promise<string[]> {
-  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []) // deleted or unreadable
-  return entries
-    .filter((e) => e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules')
-    .map((e) => path.join(dir, e.name))
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+/** Claude Code keeps the whole original file with each edit, so the change can be shown exactly. */
+export async function editDetails(id: string, toolUseId: string): Promise<{ before: string; after: string }> {
+  const file = (await sessionFiles()).get(id)
+  const stream = file ? createReadStream(file, 'utf8') : undefined
+  try {
+    if (stream) {
+      for await (const line of createInterface({ input: stream, crlfDelay: Infinity })) {
+        if (!line.includes(toolUseId) || !line.includes('"toolUseResult"')) continue
+        const r = JSON.parse(line).toolUseResult
+        const before: string = r?.originalFile ?? ''
+        if (typeof r?.content === 'string') return { before, after: r.content }
+        if (typeof r?.newString !== 'string') continue
+        // A function, because "$" has a special meaning in replacement text.
+        return { before, after: before[r.replaceAll ? 'replaceAll' : 'replace'](r.oldString, () => r.newString) }
+      }
+    }
+  } finally {
+    stream?.destroy()
+  }
+  throw new Error('The details of this change were not saved.')
 }

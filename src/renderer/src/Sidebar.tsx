@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionRow } from '../../shared/types'
 import { Folder, isInside, type FolderContext } from './Folder'
-import { api, attempt, closePane, currentFolder, open, openTerminal, startNew, startNewInFolder, toggleActivity, useStore } from './store'
+import { api, attempt, closePane, currentFolder, open, openTerminal, setShowHidden, showPalette, startNew, startNewInFolder, toggleActivity, useStore } from './store'
+import { UsageTotal } from './Usage'
 
 export interface Node {
   row: SessionRow
@@ -36,7 +37,7 @@ export function ago(ms: number): string {
 
 export function Sidebar(): React.JSX.Element {
   const store = useStore()
-  const { rows, convs, current } = store
+  const { rows, convs, current, panes } = store
   const latest = useRef(store)
   latest.current = store
   const [search, setSearch] = useState('')
@@ -51,6 +52,9 @@ export function Sidebar(): React.JSX.Element {
       if (e.key === '`' && cwd) openTerminal(cwd)
       else if (e.shiftKey && e.code === 'KeyW' && focus) void attempt(() => closePane(focus))
       else if ((e.target as Element).closest('.terminal')) return // everything else belongs to the shell
+      else if (e.key === 'p' && cwd) showPalette({ mode: 'files', dir: cwd })
+      else if (e.shiftKey && e.code === 'KeyF' && cwd) showPalette({ mode: 'text', dir: cwd })
+      else if (e.key === 'k' && (e.target as Element).closest('.monaco-editor')) return // starts its two-key shortcuts
       else if (e.key === 'k') searchRef.current?.focus()
       else if (e.key === 'n') void attempt(startNewInFolder)
       else if (e.key === 'j') toggleActivity()
@@ -71,7 +75,9 @@ export function Sidebar(): React.JSX.Element {
   // Top level: folders with conversations that aren't inside another such folder.
   const tops = [...tree.keys()].filter((cwd) => ![...tree.keys()].some((other) => isInside(cwd, other)))
   const conv = current ? convs[current] : undefined
+  const files = panes.flatMap((p) => (p.kind === 'editor' ? (p.tabs.find((t) => t.id === p.active)?.path ?? []) : []))
   const ctx: FolderContext = {
+    files,
     tree,
     searching: !!search.trim(),
     newIn: conv && !rows.some((r) => r.id === conv.id) ? conv.cwd : undefined,
@@ -88,11 +94,13 @@ export function Sidebar(): React.JSX.Element {
         <ul>{tops.map((dir) => <Folder key={dir} dir={dir} depth={0} ctx={ctx} />)}</ul>
         {!tree.size && <p className="muted pad">{search ? 'Nothing matches.' : 'No conversations yet.'}</p>}
       </div>
-      {archivedCount > 0 && (
-        <label className="archived-toggle">
-          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived ({archivedCount})
-        </label>
-      )}
+      <div className="sidebar-bottom">
+        {archivedCount > 0 && (
+          <label><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived ({archivedCount})</label>
+        )}
+        <label title="Files and folders whose names start with a dot"><input type="checkbox" checked={store.showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> Show hidden</label>
+        <UsageTotal />
+      </div>
     </nav>
   )
 }

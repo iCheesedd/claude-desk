@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { closeTabs, dirName } from './editor/tabs'
 import { formatShell, parseShell } from '../../shared/shell'
 import type { Activity, Api, AppEvent, Capabilities, Mode, Msg, PermissionAsk, SessionRow } from '../../shared/types'
 
@@ -27,10 +28,29 @@ export interface Conv {
   error?: string
 }
 
-export type Pane = { id: string; /** Share of the width. */ size: number } & (
+/** How a file is shown: its text, with changes since the last commit, or (for Markdown) as a page. */
+export type TabView = 'code' | 'changes' | 'split' | 'preview' | 'edit'
+
+export interface EditorTab {
+  id: string
+  path: string
+  view: TabView
+  /** For the `edit` view: one edit Claude made. */
+  edit?: { session: string; tool: string }
+  jump?: { line: number; column: number; tick: number }
+}
+
+export interface PaletteState {
+  mode: 'files' | 'text'
+  dir: string
+}
+
+export type PaneContent =
   | { kind: 'chat'; conv: string }
   | { kind: 'terminal'; cwd: string }
-)
+  | { kind: 'editor'; tabs: EditorTab[]; active: string }
+
+export type Pane = { id: string; /** Share of the width. */ size: number } & PaneContent
 
 interface State {
   rows: SessionRow[]
@@ -43,19 +63,27 @@ interface State {
   current: string | null
   activity: Record<string, Activity>
   showActivity: boolean
+  /** List hidden files and folders in the sidebar. */
+  showHidden: boolean
+  palette?: PaletteState
+  /** Goes up when files may have changed, so lists of them reload. */
+  filesTick: number
+  /** Goes up to put the cursor in the current chat's message box. */
+  composeTick: number
   caps: Capabilities
   toast?: string
 }
 
 let state: State = {
   rows: [], convs: {}, panes: [], focus: null, chatPane: null, current: null,
-  activity: {}, showActivity: localStorage.getItem('activity') === 'yes', caps: { models: [], commands: [] }
+  activity: {}, showActivity: localStorage.getItem('activity') === 'yes', showHidden: localStorage.getItem('hidden') === 'yes', filesTick: 0, composeTick: 0, caps: { models: [], commands: [] }
 }
 const listeners = new Set<() => void>()
 const set = (patch: Partial<State>): void => {
   state = { ...state, ...patch }
   listeners.forEach((l) => l())
 }
+export const getState = (): State => state
 export const useStore = (): State =>
   useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => state)
 
@@ -118,9 +146,9 @@ function layout(panes: Pane[], focus: string | null): void {
   localStorage.setItem('panes', JSON.stringify(panes))
 }
 
-function addPane(content: { kind: 'chat'; conv: string } | { kind: 'terminal'; cwd: string }): void {
+export function addPane(content: PaneContent): void {
   const size = state.panes.length ? state.panes.reduce((n, p) => n + p.size, 0) / state.panes.length : 1
-  const pane: Pane = { id: crypto.randomUUID(), size, ...content }
+  const pane: Pane = { ...content, id: crypto.randomUUID(), size }
   const after = state.panes.findIndex((p) => p.id === state.focus)
   layout(state.panes.toSpliced(after < 0 ? state.panes.length : after + 1, 0, pane), pane.id)
 }
@@ -133,6 +161,10 @@ function show(conv: string, beside: boolean): void {
   else layout(state.panes.map((p) => (p.id === state.chatPane ? { id: p.id, size: p.size, kind: 'chat', conv } : p)), state.chatPane)
 }
 
+export function updatePane(id: string, content: PaneContent): void {
+  layout(state.panes.map((p) => (p.id === id ? { ...content, id, size: p.size } : p)), state.focus)
+}
+
 export function focusPane(id: string): void {
   if (state.focus !== id) layout(state.panes, id)
 }
@@ -140,10 +172,11 @@ export function focusPane(id: string): void {
 export async function closePane(id: string): Promise<void> {
   const pane = state.panes.find((p) => p.id === id)
   if (!pane || (pane.kind === 'terminal' && !(await api.termClose(id)))) return
+  if (pane.kind === 'editor') return void (await closeTabs(id, pane.tabs.map((t) => t.id)))
   removePane(id)
 }
 
-function removePane(id: string): void {
+export function removePane(id: string): void {
   const i = state.panes.findIndex((p) => p.id === id)
   if (i < 0) return
   const panes = state.panes.toSpliced(i, 1)
@@ -158,7 +191,37 @@ export function resizePanes(sizes: Record<string, number>): void {
 export function currentFolder(): string | undefined {
   const pane = state.panes.find((p) => p.id === state.focus)
   if (pane?.kind === 'terminal') return pane.cwd
-  return state.current ? state.convs[state.current]?.cwd : undefined
+  const chat = state.current ? state.convs[state.current]?.cwd : undefined
+  // A file outside the current chat's folder is about something else.
+  if (pane?.kind === 'editor') {
+    const file = pane.tabs.find((t) => t.id === pane.active)?.path
+    if (file && !(chat && file.startsWith(`${chat}/`))) return dirName(file)
+  }
+  return chat
+}
+
+export function setShowHidden(showHidden: boolean): void {
+  localStorage.setItem('hidden', showHidden ? 'yes' : 'no')
+  set({ showHidden })
+}
+
+export const showPalette = (palette?: PaletteState): void => set({ palette })
+
+let filesTimer = 0
+export function filesChanged(): void {
+  filesTimer ||= window.setTimeout(() => {
+    filesTimer = 0
+    set({ filesTick: state.filesTick + 1 })
+  }, 150)
+}
+
+/** Add to the message in the chat in use, or a new one, and go there. */
+export function askClaude(text: (cwd: string) => string, folder: string): void {
+  if (!state.current) startNew(folder, '', true)
+  const chat = state.convs[state.current!]
+  patchConv(chat.id, { draft: `${chat.draft ? `${chat.draft.trimEnd()}\n\n` : ''}${text(chat.cwd)}\n` })
+  if (state.chatPane) focusPane(state.chatPane)
+  set({ composeTick: state.composeTick + 1 })
 }
 
 export const openTerminal = (cwd: string): void => addPane({ kind: 'terminal', cwd })
@@ -272,6 +335,7 @@ function onEvent(e: AppEvent): void {
       void attempt(refresh)
       return
     case 'message':
+      if (e.message.role === 'user') filesChanged() // a tool finished
       patchConv(e.sessionId, (c) => {
         const drop = new Set([...(e.supersedes ?? []), e.message.uuid])
         return {
@@ -317,11 +381,12 @@ function onEvent(e: AppEvent): void {
 
 export function init(): void {
   api.onEvent(onEvent)
+  window.addEventListener('focus', filesChanged)
   void attempt(async () => {
     await refresh()
     const saved: Pane[] = JSON.parse(localStorage.getItem('panes') ?? '[]')
     for (const p of saved) {
-      if (p.kind === 'terminal') openTerminal(p.cwd)
+      if (p.kind !== 'chat') addPane(p)
       else await open(p.conv, true).catch(() => {}) // skipped if it no longer exists
     }
     const sizes = state.panes.length === saved.length ? saved.map((p) => p.size) : []

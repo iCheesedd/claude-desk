@@ -4,6 +4,8 @@ import { Ask } from './Ask'
 import { Composer } from './Composer'
 import { below, Menu, type MenuPoint } from './Menu'
 import { api, attempt, closePane, fork, open, openTerminal, startNew, toast, toggleActivity, useStore, type Conv } from './store'
+import { Tokens } from './Usage'
+import { totalOf } from '../../shared/usage'
 import { Md, TurnView } from './Transcript'
 import { branchesByTurn, buildTurns, lastSaved } from './turns'
 
@@ -40,6 +42,7 @@ function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: Sessio
           />
         )}
         <div className="muted small">
+          {row && totalOf(row.usage) > 0 && <><Tokens usage={row.usage} /> · </>}
           {conv.cwd}
           {parent && <> · ⑂ forked from <button className="link" onClick={() => void attempt(() => open(parent.id))}>{parent.title}</button></>}
         </div>
