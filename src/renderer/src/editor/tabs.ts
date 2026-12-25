@@ -74,6 +74,18 @@ export async function closeTabs(pane: string, ids: string[]): Promise<boolean> {
   return true
 }
 
+/** Close every tab in every editor, side by side ones too. If the user cancels, nothing closes. */
+export async function closeAllEditors(): Promise<void> {
+  const openTabs = editorPanes().flatMap((pane) => pane.tabs)
+  const paths = openTabs.filter((tab) => tab.view !== 'edit').map((tab) => tab.path)
+
+  // A file can be open in two editors, but should only be asked about once.
+  const uniquePaths = [...new Set(paths)]
+  if (!(await mayClose(uniquePaths))) return
+
+  editorPanes().forEach((pane) => removePane(pane.id))
+}
+
 /** Close every tab showing something at or below this path. */
 export async function closePath(path: string): Promise<boolean> {
   for (const p of editorPanes()) {

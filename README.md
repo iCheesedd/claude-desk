@@ -16,7 +16,11 @@ the last build, so after changing the code run `npm run build`.
 ## Folders
 
 The sidebar shows the folders you have used Claude in. Expand one to see its subfolders and conversations.
-Press **+** on any folder to start a conversation there, or use **⋯** (or right-click) for the full menu.
+Press **+** on any folder to add a chat, file or folder there, or use **⋯** (or right-click) for the full menu.
+**New** offers the same for the folder of the chat you're using, or a chat in any other folder.
+
+The buttons under the search box expand one level, expand all and collapse all, and choose whether chats, folders and
+files are listed. With **Folders** off, only folders that lead to a chat stay. Expanding stops at 500 open folders.
 Hidden folders are left out unless they hold a conversation; tick **Show hidden** at the bottom to list everything except `node_modules` and `__pycache__`.
 
 ## Split view, terminals and activity
@@ -47,6 +51,7 @@ The editor is Monaco, the one inside VS Code, so its shortcuts apply. F1 lists e
 - **Changes** compares a file with the last git commit. The button beside each change undoes it.
   **Review changes** on a folder opens every changed file this way.
 - **See change** on one of Claude's edits in a chat shows exactly what that edit did.
+- **Close all** closes every file in every editor, and asks first about unsaved edits. Ctrl+Shift+W closes one editor.
 - **Ctrl+L** puts the selected lines in the chat's message box.
 - If Claude changes a file you have open, the editor updates. If you have unsaved edits, it asks and overwrites nothing.
 
@@ -83,6 +88,7 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
 
 - `src/main/editor/`: files, git, search and language servers
 - `src/renderer/src/editor/`: tabs, documents, the editor views and the language server client
+- `src/renderer/src/tree.ts`, `src/renderer/src/TreeBar.tsx`: which folders are open, and what the sidebar lists
 - `src/main/usage.ts`, `src/renderer/src/Usage.tsx`: token counts
 - `src/main/activity.ts`, `src/main/processes.ts`: what Claude is doing, and the processes behind it
 - `src/main/terminals.ts`: terminal panes

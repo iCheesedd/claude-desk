@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionRow } from '../../shared/types'
-import { Folder, isInside, type FolderContext } from './Folder'
+import { baseName } from './editor/tabs'
+import { Folder, type FolderContext } from './Folder'
+import { below, Menu, type MenuItem, type MenuPoint } from './Menu'
 import { api, attempt, closePane, currentFolder, open, openTerminal, setShowHidden, showPalette, startNew, startNewInFolder, toggleActivity, useStore } from './store'
+import { shapeOf, showKind, startNaming, type Shape } from './tree'
+import { TreeBar } from './TreeBar'
 import { UsageTotal } from './Usage'
 
 export interface Node {
@@ -37,11 +41,12 @@ export function ago(ms: number): string {
 
 export function Sidebar(): React.JSX.Element {
   const store = useStore()
-  const { rows, convs, current, panes } = store
+  const { rows, convs, current, panes, showHidden, filesTick } = store
   const latest = useRef(store)
   latest.current = store
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
+  const [newMenu, setNewMenu] = useState<MenuPoint | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -67,38 +72,75 @@ export function Sidebar(): React.JSX.Element {
   }, [])
 
   const archivedCount = rows.filter((r) => r.archived).length
-  const tree = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return buildTree(rows.filter((r) => (showArchived || !r.archived) && (!q || `${r.title} ${r.cwd}`.toLowerCase().includes(q))))
-  }, [rows, search, showArchived])
-
-  // Top level: folders with conversations that aren't inside another such folder.
-  const tops = [...tree.keys()].filter((cwd) => ![...tree.keys()].some((other) => isInside(cwd, other)))
   const conv = current ? convs[current] : undefined
-  const files = panes.flatMap((p) => (p.kind === 'editor' ? (p.tabs.find((t) => t.id === p.active)?.path ?? []) : []))
-  const ctx: FolderContext = {
-    files,
-    tree,
-    searching: !!search.trim(),
-    newIn: conv && !rows.some((r) => r.id === conv.id) ? conv.cwd : undefined,
-    item: (n, indent) => <Item key={n.row.id} node={n} indent={indent} forkDepth={0} />
-  }
+  const isNew = !!conv && !rows.some((r) => r.id === conv.id)
+  useEffect(() => {
+    if (isNew) showKind('chats')
+  }, [isNew, conv?.id])
+
+  const searching = !!search.trim()
+  const here = conv?.cwd
+  const openFiles = panes.flatMap((p) => (p.kind === 'editor' ? (p.tabs.find((t) => t.id === p.active)?.path ?? []) : [])).join('\n')
+  // Everything the tree needs, replaced only when one of these changes, so it isn't drawn again for every word Claude writes.
+  const [ctx, shape] = useMemo((): [FolderContext, Shape] => {
+    const listed = rows.filter((r) => showArchived || !r.archived)
+    // The chat in use has a place in the tree even before its first message.
+    const whole = shapeOf([...new Set([...listed.map((r) => r.cwd), ...(here ? [here] : [])])])
+    const q = search.trim().toLowerCase()
+    const tree = buildTree(listed.filter((r) => !q || `${r.title} ${r.cwd}`.toLowerCase().includes(q)))
+    const name = (dir: string, kind: 'file' | 'folder'): void => {
+      setSearch('') // a search lists only chats
+      startNaming(dir, kind, whole)
+    }
+    const adding = (dir: string): MenuItem[] => [
+      { label: 'New chat', run: () => startNew(dir) },
+      { label: 'New file', run: () => name(dir, 'file') },
+      { label: 'New folder', run: () => name(dir, 'folder') }
+    ]
+    return [
+      {
+        tree,
+        shape: q ? shapeOf([...tree.keys()]) : whole,
+        searching: !!q,
+        showHidden,
+        rows,
+        filesTick,
+        files: openFiles.split('\n'),
+        newIn: isNew ? here : undefined,
+        item: (n, indent) => <Item key={n.row.id} node={n} indent={indent} forkDepth={0} />,
+        adding
+      },
+      whole
+    ]
+  }, [rows, showArchived, search, here, isNew, showHidden, filesTick, openFiles])
+  const folders = useMemo(() => <ul>{ctx.shape.tops.map((dir) => <Folder key={dir} dir={dir} depth={0} ctx={ctx} />)}</ul>, [ctx])
 
   return (
     <nav className="sidebar" aria-label="Conversations">
       <div className="sidebar-top">
         <input ref={searchRef} type="search" placeholder="Search (Ctrl+K)" aria-label="Search conversations" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <button onClick={() => void attempt(startNewInFolder)} title="New conversation in a folder (Ctrl+N)">New</button>
+        <button aria-haspopup="menu" aria-expanded={!!newMenu} title="Add a chat, file or folder" onClick={(e) => setNewMenu(below(e.currentTarget))}>New</button>
       </div>
+      {newMenu && (
+        <Menu
+          at={newMenu}
+          close={() => setNewMenu(null)}
+          items={[
+            ...(here ? ctx.adding(here).map((i) => ({ ...i, label: `${i.label} in ${baseName(here)}` })) : []),
+            { label: 'New chat in another folder…', keys: 'Ctrl+N', run: startNewInFolder }
+          ]}
+        />
+      )}
+      <TreeBar shape={shape} />
       <div className="tree">
-        <ul>{tops.map((dir) => <Folder key={dir} dir={dir} depth={0} ctx={ctx} />)}</ul>
-        {!tree.size && <p className="muted pad">{search ? 'Nothing matches.' : 'No conversations yet.'}</p>}
+        {folders}
+        {!ctx.shape.tops.length && <p className="muted pad">{searching ? 'Nothing matches.' : 'No conversations yet.'}</p>}
       </div>
       <div className="sidebar-bottom">
         {archivedCount > 0 && (
           <label><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived ({archivedCount})</label>
         )}
-        <label title="Files and folders whose names start with a dot"><input type="checkbox" checked={store.showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> Show hidden</label>
+        <label title="Files and folders whose names start with a dot"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> Show hidden</label>
         <UsageTotal />
       </div>
     </nav>

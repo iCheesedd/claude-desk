@@ -33,8 +33,18 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .app { display: grid; grid-template-columns: 280px minmax(0, 1fr); height: 100vh; }
 
 .sidebar { display: flex; flex-direction: column; min-height: 0; background: var(--side); border-right: 1px solid var(--line); }
-.sidebar-top { display: flex; gap: 8px; padding: 12px; }
+.sidebar-top { display: flex; gap: 8px; padding: 12px 12px 8px; }
 .sidebar-top input { flex: 1; min-width: 0; }
+.views { display: flex; }
+.views button { border-radius: 0; margin-left: -1px; }
+.views button:first-child { border-radius: 5px 0 0 5px; }
+.views button:last-child { border-radius: 0 5px 5px 0; }
+.views button[aria-pressed='true'] { position: relative; }
+.tree-bar { display: flex; align-items: center; padding: 0 12px 8px; }
+.tree-bar > button { display: flex; border-color: transparent; background: none; padding: 5px; color: var(--muted); }
+.tree-bar .views { margin-left: auto; font-size: 12.5px; }
+.tree-bar .views button { padding: 2px 8px; }
+.tree-bar .views [aria-pressed='false'] { color: var(--muted); }
 .tree { flex: 1; overflow-y: auto; padding: 0 6px 12px; }
 .tree ul { list-style: none; margin: 0; padding: 0; }
 .folder { display: flex; align-items: center; border-radius: 6px; color: var(--muted); }

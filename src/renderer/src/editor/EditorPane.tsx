@@ -6,7 +6,7 @@ import { getDoc, keepMine, openDoc, save, takeDisk, useDocuments, type Doc } fro
 import { connect, onServerStatus, serverStatus } from './lsp'
 import { MarkdownPreview } from './MarkdownPreview'
 import { monaco } from './monaco'
-import { baseName, closeTabs, openFile, selectTab, setView } from './tabs'
+import { baseName, closeAllEditors, closeTabs, openFile, selectTab, setView } from './tabs'
 import './editor.css'
 
 type EditorPaneState = Extract<Pane, { kind: 'editor' }>
@@ -27,19 +27,22 @@ export default function EditorPane({ pane, focused }: { pane: EditorPaneState; f
         e.preventDefault()
       }}
     >
-      <div className="tabs" role="tablist">
-        {pane.tabs.map((t) => {
-          const doc = t.view === 'edit' ? undefined : getDoc(t.path)
-          return (
-            <div key={t.id} className={`tab ${t.id === tab.id ? 'active' : ''} ${doc?.dirty ? 'dirty' : ''}`} onAuxClick={(e) => e.button === 1 && close(t.id)}>
-              <button role="tab" aria-selected={t.id === tab.id} title={t.path} onClick={() => selectTab(pane.id, t.id)}>
-                {baseName(t.path)}
-                {t.view === 'edit' && <span className="muted"> (edit)</span>}
-              </button>
-              <button className="tab-close" title={doc?.dirty ? 'Unsaved. Close (Ctrl+W)' : 'Close (Ctrl+W)'} aria-label={`Close ${baseName(t.path)}`} onClick={() => close(t.id)} />
-            </div>
-          )
-        })}
+      <div className="tab-row">
+        <div className="tabs" role="tablist">
+          {pane.tabs.map((t) => {
+            const doc = t.view === 'edit' ? undefined : getDoc(t.path)
+            return (
+              <div key={t.id} className={`tab ${t.id === tab.id ? 'active' : ''} ${doc?.dirty ? 'dirty' : ''}`} onAuxClick={(e) => e.button === 1 && close(t.id)}>
+                <button role="tab" aria-selected={t.id === tab.id} title={t.path} onClick={() => selectTab(pane.id, t.id)}>
+                  {baseName(t.path)}
+                  {t.view === 'edit' && <span className="muted"> (edit)</span>}
+                </button>
+                <button className="tab-close" title={doc?.dirty ? 'Unsaved. Close (Ctrl+W)' : 'Close (Ctrl+W)'} aria-label={`Close ${baseName(t.path)}`} onClick={() => close(t.id)} />
+              </div>
+            )
+          })}
+        </div>
+        <button className="close-all" title="Close every file in every editor" onClick={() => void attempt(closeAllEditors)}>Close all</button>
       </div>
       {tab.view === 'edit' ? <EditTab key={tab.id} tab={tab} /> : <FileTab key={tab.path} tab={tab} pane={pane.id} focused={focused} />}
     </div>
@@ -54,9 +57,14 @@ function FileTab({ tab, pane, focused }: { tab: EditorTab; pane: string; focused
   const [cursor, setCursor] = useState<Cursor>({ line: 1, column: 1 })
   const doc = getDoc(tab.path)
 
+  // Reopening a file right after closing it can find the old copy, which is then cleaned up. If so, read it again.
+  const isMissing = !doc
   useEffect(() => {
+    if (!isMissing) return
+
     openDoc(tab.path).catch((e) => setError(String(e.message ?? e).replace(/^.*?Error: /, '')))
-  }, [tab.path])
+  }, [tab.path, isMissing])
+
   useEffect(() => {
     let stale = false
     void api.gitHead(tab.path).then((h) => !stale && setHead(h))
