@@ -30,6 +30,13 @@ class PromptStream implements AsyncIterable<SDKUserMessage> {
   }
 }
 
+/** Returns what Claude receives. Images go first, which is how it reads them best, and empty text is refused. */
+function promptContent({ text, images }: SendRequest): SDKUserMessage['message']['content'] {
+  if (!images.length) return text
+
+  return text ? [...images, { type: 'text', text }] : images
+}
+
 interface Live {
   query: Query
   prompts: PromptStream
@@ -78,7 +85,7 @@ export class Runner {
     live.prompts.push({
       type: 'user',
       uuid: req.uuid as UUID,
-      message: { role: 'user', content: req.text },
+      message: { role: 'user', content: promptContent(req) },
       parent_tool_use_id: null,
       ...(reply ? {} : { shouldQuery: false })
     })

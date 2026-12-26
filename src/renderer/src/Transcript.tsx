@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm'
 import { openFile } from './editor/tabs'
 import { toolSummary } from '../../shared/tools'
 import type { Block, SessionRow } from '../../shared/types'
+import { ImageRow } from './ImageRow'
 import { api, attempt, fork, open, startNew } from './store'
 import { blocks, lastSaved, readUserText, type Turn } from './turns'
 
@@ -93,21 +94,25 @@ export const TurnView = memo(
   ({ turn, previous, convId, cwd, active, branches }: TurnProps) => {
     const results = new Map<string, Block>()
     for (const m of turn.msgs) for (const b of blocks(m)) if (b.type === 'tool_result') results.set(b.tool_use_id!, b)
-    const body = turn.prompt ? turn.msgs.slice(1) : turn.msgs
+    const hasPrompt = !!turn.prompt || turn.images.length > 0
+    const body = hasPrompt ? turn.msgs.slice(1) : turn.msgs
     const reply = body.filter((m) => m.role === 'assistant').flatMap(blocks).filter((b) => b.type === 'text').map((b) => b.text).join('\n\n')
 
     const editAsFork = (beside: boolean): Promise<void> => {
       const point = previous && lastSaved(previous)
-      if (point) return fork(convId, point, turn.prompt, beside)
-      startNew(cwd, turn.prompt, beside) // nothing before the first prompt to fork from
+      if (point) return fork(convId, point, turn.prompt, beside, turn.images)
+      startNew(cwd, turn.prompt, beside, turn.images) // nothing before the first prompt to fork from
       return Promise.resolve()
     }
 
     return (
       <article className="turn">
-        {turn.prompt && (
+        {hasPrompt && (
           <div className="prompt">
-            <div className={`prompt-text ${turn.shell ? 'command' : ''}`}>{turn.prompt}</div>
+            <div className={`prompt-text ${turn.shell ? 'command' : ''}`}>
+              <ImageRow images={turn.images} />
+              {turn.prompt}
+            </div>
             <button className="quiet" title="Try a different version of this prompt. This conversation is kept as it is. Ctrl+click opens it beside." onClick={(e) => void attempt(() => editAsFork(e.ctrlKey))}>
               Edit as fork
             </button>

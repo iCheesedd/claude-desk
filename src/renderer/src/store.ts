@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { closeTabs, dirName } from './editor/tabs'
 import { formatShell, parseShell } from '../../shared/shell'
-import type { Activity, Api, AppEvent, Capabilities, Mode, Msg, PermissionAsk, SessionRow } from '../../shared/types'
+import type { Activity, Api, AppEvent, Capabilities, ImageBlock, Mode, Msg, PermissionAsk, SessionRow } from '../../shared/types'
 
 declare global {
   interface Window {
@@ -9,6 +9,12 @@ declare global {
   }
 }
 export const api = window.api
+
+/** A message the user wrote. */
+export interface Prompt {
+  text: string
+  images: ImageBlock[]
+}
 
 export interface Conv {
   id: string
@@ -21,8 +27,10 @@ export interface Conv {
   driven: boolean
   streaming: string
   asks: PermissionAsk[]
-  queue: string[]
+  queue: Prompt[]
   draft: string
+  /** Images attached to the draft. */
+  images: ImageBlock[]
   mode: string
   model: string
   error?: string
@@ -94,7 +102,7 @@ const patchConv = (id: string, patch: Partial<Conv> | ((c: Conv) => Partial<Conv
 }
 
 const newConv = (id: string, cwd: string, extra: Partial<Conv> = {}): Conv => ({
-  id, cwd, msgs: [], loaded: false, isNew: false, running: false, driven: false, streaming: '', asks: [], queue: [], draft: '',
+  id, cwd, msgs: [], loaded: false, isNew: false, running: false, driven: false, streaming: '', asks: [], queue: [], draft: '', images: [],
   mode: localStorage.getItem('mode') ?? 'default',
   model: localStorage.getItem('model') ?? '',
   ...extra
@@ -247,9 +255,9 @@ export async function open(id: string, beside = false, extra: Partial<Conv> = {}
   if (!state.convs[id].driven && !state.convs[id].isNew) await load(id)
 }
 
-export function startNew(cwd: string, draft = '', beside = false): void {
+export function startNew(cwd: string, draft = '', beside = false, images: ImageBlock[] = []): void {
   const id = crypto.randomUUID()
-  set({ convs: { ...state.convs, [id]: newConv(id, cwd, { isNew: true, loaded: true, draft }) } })
+  set({ convs: { ...state.convs, [id]: newConv(id, cwd, { isNew: true, loaded: true, draft, images }) } })
   show(id, beside)
 }
 
@@ -258,37 +266,47 @@ export async function startNewInFolder(): Promise<void> {
   if (cwd) startNew(cwd)
 }
 
-export async function fork(id: string, upTo?: string, draft = '', beside = false): Promise<void> {
+export async function fork(id: string, upTo?: string, draft = '', beside = false, images: ImageBlock[] = []): Promise<void> {
   const from = state.convs[id]
   const forkId = await api.fork(id, upTo)
   await refresh()
-  await open(forkId, beside, { draft, mode: from?.mode, model: from?.model })
+  await open(forkId, beside, { draft, images, mode: from?.mode, model: from?.model })
 }
 
 export const setDraft = (id: string, draft: string): void => patchConv(id, { draft })
 
-export async function send(id: string, text: string): Promise<void> {
+/** Attaches `images` to the message being written in the chat `id`. */
+export const addImages = (id: string, images: ImageBlock[]): void => patchConv(id, (conv) => ({ images: [...conv.images, ...images] }))
+
+/** Takes the image at position `index` off the message being written in the chat `id`. */
+export const removeImage = (id: string, index: number): void => patchConv(id, (conv) => ({ images: conv.images.toSpliced(index, 1) }))
+
+export const clearDraft = (id: string): void => patchConv(id, { draft: '', images: [] })
+
+export async function send(id: string, { text, images }: Prompt): Promise<void> {
   const c = state.convs[id]
   if (!c) return
   if (c.running) {
-    patchConv(id, (c) => ({ queue: [...c.queue, text] }))
+    patchConv(id, (c) => ({ queue: [...c.queue, { text, images }] }))
     return
   }
   const uuid = crypto.randomUUID()
   const shell = parseShell(text)
   const command = shell && 'command' in shell ? shell.command : undefined
-  const content = command === undefined ? text : formatShell(command)
+  const shown = command === undefined ? text : formatShell(command)
+  const content = images.length ? [...images, { type: 'text', text: shown }] : shown
   patchConv(id, { msgs: [...c.msgs, { uuid, role: 'user', content }], running: true, driven: true, error: undefined })
   try {
-    await api.send({ sessionId: id, cwd: c.cwd, text, command, uuid, isNew: c.isNew, mode: c.mode as Mode, model: c.model })
+    await api.send({ sessionId: id, cwd: c.cwd, text, images, command, uuid, isNew: c.isNew, mode: c.mode as Mode, model: c.model })
   } catch (e) {
-    patchConv(id, (c) => ({ running: false, error: errorText(e), msgs: c.msgs.filter((m) => m.uuid !== uuid), draft: c.draft || text }))
+    patchConv(id, (c) => ({ running: false, error: errorText(e), msgs: c.msgs.filter((m) => m.uuid !== uuid), draft: c.draft || text, images: [...images, ...c.images] }))
   }
 }
 
 const takeBackQueue = (c: Conv): Partial<Conv> => ({
   queue: [],
-  draft: [...c.queue, c.draft].filter(Boolean).join('\n\n')
+  draft: [...c.queue.map((prompt) => prompt.text), c.draft].filter(Boolean).join('\n\n'),
+  images: [...c.queue.flatMap((prompt) => prompt.images), ...c.images]
 })
 
 export async function stop(id: string): Promise<void> {

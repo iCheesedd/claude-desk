@@ -1,10 +1,13 @@
 import { readShell } from '../../shared/shell'
-import type { Block, Msg, SessionRow } from '../../shared/types'
+import type { Block, ImageBlock, Msg, SessionRow } from '../../shared/types'
+import { isImage } from './images'
 
 /** One prompt and everything Claude did in response. */
 export interface Turn {
   key: string
   prompt?: string
+  /** Images sent with the prompt. There may be no text beside them. */
+  images: ImageBlock[]
   /** Set when the user ran a command themselves; no output yet while it runs. */
   shell?: { command: string; output?: string }
   msgs: Msg[]
@@ -37,12 +40,13 @@ export function buildTurns(msgs: Msg[]): Turn[] {
     if (m.role === 'user') {
       const text = blocks(m).filter((b) => b.type === 'text').map((b) => b.text ?? '').join('\n')
       const { prompt, shell } = readUserText(text)
-      if (prompt) {
-        turns.push({ key: m.uuid, prompt, shell, msgs: [m] })
+      const images = blocks(m).filter(isImage)
+      if (prompt || images.length) {
+        turns.push({ key: m.uuid, prompt, images, shell, msgs: [m] })
         continue
       }
     }
-    if (!turns.length) turns.push({ key: m.uuid, msgs: [] })
+    if (!turns.length) turns.push({ key: m.uuid, images: [], msgs: [] })
     turns[turns.length - 1].msgs.push(m)
   }
   return turns
