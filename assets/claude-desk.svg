@@ -1,12 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect x="6" y="6" width="116" height="116" rx="28" fill="#b2502d"/>
-  <g fill="none" stroke="#fbfaf7" stroke-width="9" stroke-linecap="round">
-    <path d="M44 40v48"/>
-    <path d="M84 46c0 20-40 12-40 32"/>
+  <title>A stick figure sitting at a desk</title>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="#e0322b"/>
+
+  <!-- A grey close to the black of the person, but light enough to tell apart at small sizes. -->
+  <g id="furniture" fill="none" stroke="#4a4a4a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path id="chair" d="M25 58v36h25M28 94v12M50 94v12"/>
+    <path id="desk" d="M68 71h38M101 71v35"/>
+    <path id="laptop" d="M91 69l9-25"/>
   </g>
-  <g fill="#fbfaf7">
-    <circle cx="44" cy="34" r="12"/>
-    <circle cx="44" cy="94" r="12"/>
-    <circle cx="84" cy="38" r="12"/>
+
+  <g id="person" fill="none" stroke="#000000" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="46" cy="32" r="12" fill="#000000" stroke="none"/>
+    <path id="body-and-legs" d="M43 50l-3 34h27v22h7"/>
+    <path id="arm" d="M43 56l14 11 20-7"/>
   </g>
 </svg>
