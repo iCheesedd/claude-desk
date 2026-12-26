@@ -26,7 +26,9 @@ Hidden folders are left out unless they hold a conversation; tick **Show hidden*
 ## Split view, terminals and activity
 
 - **Split ▾** on a conversation opens a new conversation, a terminal or a fork next to it. In the sidebar, use ◫ or
-  Ctrl+click. Drag the line between panes to resize them. The layout comes back when you restart; terminals start fresh.
+  Ctrl+click. The layout comes back when you restart; terminals start fresh.
+- **Resize** any panel by dragging the line beside it: the sidebar, the panes, the activity panel, and the text and
+  preview of a Markdown file. Double-click a line to go back to the normal width. The widths are remembered.
 - **Activity** shows, for each open conversation, what Claude is doing now, its sub-agents, background commands with
   live output, processes, hooks and how full its context is. Background work can be stopped one item at a time.
 - **Stop** ends the current reply but not background work. Quitting ends both, except processes that detached themselves.

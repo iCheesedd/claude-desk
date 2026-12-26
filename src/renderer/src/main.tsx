@@ -1,8 +1,10 @@
-import { Fragment, lazy, Suspense, useEffect, useRef } from 'react'
+import { Fragment, lazy, Suspense, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ActivityPanel } from './Activity'
 import { Chat } from './Chat'
+import { Divider } from './Divider'
 import { Palette } from './editor/Palette'
+import { NORMAL_WIDTHS, setWidths, SMALLEST, smallestMiddle, useWidths, windowColumns } from './panels'
 import { Sidebar } from './Sidebar'
 import { attempt, focusPane, init, resizePanes, startNewInFolder, useStore, type Pane } from './store'
 import { TerminalPane } from './TerminalPane'
@@ -14,51 +16,44 @@ const EditorPane = lazy(() => import('./editor/EditorPane'))
 
 const NAMES = { chat: 'Conversation', terminal: 'Terminal', editor: 'Editor' }
 
-const MIN_WIDTH = 280
+/** The line between the panes `left` and `right`. Resetting it makes the two equally wide. */
+function PaneDivider({ left, right }: { left: Pane; right: Pane }): React.JSX.Element {
+  const total = left.size + right.size
 
-/** Drag, or focus and use the arrow keys, to share the width between two panes. */
-function Divider({ left, right }: { left: Pane; right: Pane }): React.JSX.Element {
-  const ref = useRef<HTMLDivElement>(null)
-  const move = (by: number): void => {
-    const a = ref.current!.previousElementSibling!.clientWidth
-    const b = ref.current!.nextElementSibling!.clientWidth
-    const width = Math.min(Math.max(a + by, MIN_WIDTH), a + b - MIN_WIDTH)
-    if (a + b < 2 * MIN_WIDTH) return
-    const total = left.size + right.size
-    resizePanes({ [left.id]: (total * width) / (a + b), [right.id]: (total * (a + b - width)) / (a + b) })
-  }
   return (
-    <div
-      ref={ref}
-      className="divider"
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Resize panes"
-      tabIndex={0}
-      onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-      onPointerMove={(e) => {
-        if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-        const r = e.currentTarget.getBoundingClientRect()
-        move(e.clientX - (r.left + r.width / 2))
+    <Divider
+      label="Resize panes"
+      smallestBefore={SMALLEST.pane}
+      smallestAfter={SMALLEST.pane}
+      onResize={(before, after) => {
+        const sharePerPixel = total / (before + after)
+        resizePanes({ [left.id]: before * sharePerPixel, [right.id]: after * sharePerPixel })
       }}
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowLeft') move(-30)
-        if (e.key === 'ArrowRight') move(30)
-      }}
+      onReset={() => resizePanes({ [left.id]: total / 2, [right.id]: total / 2 })}
     />
   )
 }
 
+/** The whole window: sidebar, open panes and activity panel. */
 function App(): React.JSX.Element {
   const { convs, panes, focus, showActivity, palette, toast } = useStore()
+  const widths = useWidths()
   useEffect(init, [])
+
   return (
-    <div className={`app ${showActivity ? 'with-activity' : ''}`}>
+    <div className="app" style={{ gridTemplateColumns: windowColumns(widths, panes.length, showActivity) }}>
       <Sidebar />
+      <Divider
+        label="Resize sidebar"
+        smallestBefore={SMALLEST.sidebar}
+        smallestAfter={smallestMiddle(panes.length)}
+        onResize={(sidebar) => setWidths({ sidebar })}
+        onReset={() => setWidths({ sidebar: NORMAL_WIDTHS.sidebar })}
+      />
       <main className={panes.length > 1 ? 'split' : ''}>
         {panes.map((p, i) => (
           <Fragment key={p.id}>
-            {i > 0 && <Divider left={panes[i - 1]} right={p} />}
+            {i > 0 && <PaneDivider left={panes[i - 1]} right={p} />}
             <section
               className={`pane ${p.id === focus ? 'focused' : ''}`}
               style={{ flexGrow: p.size }}
@@ -83,7 +78,18 @@ function App(): React.JSX.Element {
           </div>
         )}
       </main>
-      {showActivity && <ActivityPanel />}
+      {showActivity && (
+        <>
+          <Divider
+            label="Resize activity"
+            smallestBefore={smallestMiddle(panes.length)}
+            smallestAfter={SMALLEST.activity}
+            onResize={(_, activity) => setWidths({ activity })}
+            onReset={() => setWidths({ activity: NORMAL_WIDTHS.activity })}
+          />
+          <ActivityPanel />
+        </>
+      )}
       {palette && <Palette key={palette.mode} {...palette} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>

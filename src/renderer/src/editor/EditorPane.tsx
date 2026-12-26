@@ -1,4 +1,6 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { Divider } from '../Divider'
+import { NORMAL_WIDTHS, setWidths, SMALLEST, useWidths } from '../panels'
 import { api, attempt, useStore, type EditorTab, type Pane, type TabView } from '../store'
 import { CodeView, type Cursor } from './CodeView'
 import { DiffView } from './DiffView'
@@ -55,6 +57,7 @@ function FileTab({ tab, pane, focused }: { tab: EditorTab; pane: string; focused
   const [head, setHead] = useState<string | null>()
   const [comparing, setComparing] = useState(false)
   const [cursor, setCursor] = useState<Cursor>({ line: 1, column: 1 })
+  const { markdownText } = useWidths()
   const doc = getDoc(tab.path)
 
   // Reopening a file right after closing it can find the old copy, which is then cleaned up. If so, read it again.
@@ -86,7 +89,7 @@ function FileTab({ tab, pane, focused }: { tab: EditorTab; pane: string; focused
   return (
     <>
       {conflict && <Conflict doc={doc} comparing={comparing} compare={setComparing} pane={pane} tab={tab} />}
-      <div className="editor-body">
+      <div className="editor-body" style={{ '--text-share': markdownText } as CSSProperties}>
         {conflict?.disk && comparing ? (
           <DiffView before={conflict.disk.text} after={doc.model} language={language} />
         ) : view === 'changes' ? (
@@ -94,6 +97,15 @@ function FileTab({ tab, pane, focused }: { tab: EditorTab; pane: string; focused
         ) : (
           <>
             {view !== 'preview' && <CodeView doc={doc} tab={tab} pane={pane} focused={focused} onCursor={setCursor} />}
+            {view === 'split' && (
+              <Divider
+                label="Resize text and preview"
+                smallestBefore={SMALLEST.markdownHalf}
+                smallestAfter={SMALLEST.markdownHalf}
+                onResize={(text, preview) => setWidths({ markdownText: text / (text + preview) })}
+                onReset={() => setWidths({ markdownText: NORMAL_WIDTHS.markdownText })}
+              />
+            )}
             {view !== 'code' && <MarkdownPreview doc={doc} />}
           </>
         )}
