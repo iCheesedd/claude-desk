@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>A stick figure sitting at a desk, for the light style</title>
+  <rect x="9" y="9" width="110" height="110" rx="25" fill="#fbfaf7" stroke="#e0322b" stroke-width="6"/>
+
+  <!-- A grey close to the black of the person, but light enough to tell apart at small sizes. -->
+  <g id="furniture" fill="none" stroke="#4a4a4a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path id="chair" d="M25 58v36h25M28 94v12M50 94v12"/>
+    <path id="desk" d="M68 71h38M101 71v35"/>
+    <path id="laptop" d="M91 69l9-25"/>
+  </g>
+
+  <g id="person" fill="none" stroke="#000000" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="46" cy="32" r="12" fill="#000000" stroke="none"/>
+    <path id="body-and-legs" d="M43 50l-3 34h27v22h7"/>
+    <path id="arm" d="M43 56l14 11 20-7"/>
+  </g>
+</svg>

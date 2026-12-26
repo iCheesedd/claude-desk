@@ -5,6 +5,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, shel
 import { archiveSession, forkSession, renameSession, unarchiveSession } from '@anthropic-ai/claude-agent-sdk'
 import type { Api, AppEvent, Proc } from '../shared/types'
 import { createEditor } from './editor'
+import { keepLauncherIconInStyle } from './launcher'
 import { loadCapabilities, Runner } from './runner'
 import { ownClaudes, processesFor } from './processes'
 import { openSessions, projectsDir, sessionRows, transcript } from './sessions'
@@ -184,6 +185,7 @@ if (!app.requestSingleInstanceLock()) {
       ])
     )
     applySettings(readSettings())
+    keepLauncherIconInStyle()
     createWindow()
     win!.setMenuBarVisibility(false)
     watchSessions()

@@ -69,6 +69,7 @@ rust-analyzer is installed.
 ## Settings
 
 **Settings** at the bottom of the sidebar has the style: light, dark, or the same as your computer. A custom style is planned.
+The icon in your dock and app menu changes with it, if you installed the launcher.
 
 ## Token usage
 
