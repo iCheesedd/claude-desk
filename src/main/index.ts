@@ -41,6 +41,7 @@ const api: Omit<Api, 'onEvent'> = {
   fork: async (id, upTo) => (await forkSession(id, { upToMessageId: upTo })).sessionId,
   rename: (id, title) => renameSession(id, title),
   archive: (id, archived) => (archived ? archiveSession(id) : unarchiveSession(id)),
+  moveChat: (id, folder) => runner.move(id, folder),
   pickFolder: async () => {
     const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'createDirectory'] })
     return r.filePaths[0] ?? null

@@ -23,6 +23,15 @@ The buttons under the search box expand one level, expand all and collapse all, 
 files are listed. With **Folders** off, only folders that lead to a chat stay. Expanding stops at 500 open folders.
 Hidden folders are left out unless they hold a conversation; tick **Show hidden** at the bottom to list everything except `node_modules` and `__pycache__`.
 
+### Moving a chat
+
+Drag a chat onto another folder in the sidebar, or right-click it and choose **Move to another folder…**. Claude works in
+the new folder from the next message on, with that folder's settings and `CLAUDE.md`. Only the chat moves: your files stay
+where they are, and so do its forks.
+
+A chat can't be moved while Claude is working in it, while it has background work, or while another Claude Code has it open.
+If a move fails, the chat is put back as it was.
+
 ## Split view, terminals and activity
 
 - **Split ▾** on a conversation opens a new conversation, a terminal or a fork next to it. In the sidebar, use ◫ or
@@ -40,7 +49,7 @@ one message. Large images are made smaller to fit what Claude can see. Images us
 
 ## Forking and resuming
 
-- Click any conversation in the sidebar to resume it. Forks are nested under their parent.
+- Click any conversation in the sidebar to resume it. Forks are nested under their parent, if both are in the same folder.
 - **Fork from here** (under a reply) continues from that point in a new conversation.
 - **Edit as fork** (on a prompt) tries a different version of that prompt.
 - Where a conversation split, a row of branches lets you switch between them.
@@ -106,6 +115,7 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
 - `src/main/activity.ts`, `src/main/processes.ts`: what Claude is doing, and the processes behind it
 - `src/main/terminals.ts`: terminal panes
 - `src/main/sessions.ts`: reads conversations and where forks came from
+- `src/main/move.ts`, `src/renderer/src/chatDrag.ts`: moving a conversation to another folder
 - `src/main/runner.ts`: runs live conversations through the SDK
 - `src/renderer/src/store.ts`: interface state
 - `src/renderer/src/turns.ts`: groups messages into turns and finds branch points

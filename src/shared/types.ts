@@ -149,6 +149,8 @@ export interface Api extends EditorApi {
   fork(sessionId: string, upTo?: string): Promise<string>
   rename(sessionId: string, title: string): Promise<void>
   archive(sessionId: string, archived: boolean): Promise<void>
+  /** Moves a conversation to `folder`. Resolves to the folder it now runs in, with links resolved. */
+  moveChat(sessionId: string, folder: string): Promise<string>
   pickFolder(): Promise<string | null>
   showFolder(dir: string): Promise<void>
   capabilities(): Promise<Capabilities>

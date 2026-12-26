@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionRow } from '../../shared/types'
+import { draggableChat, moveChatAndShow } from './chatDrag'
 import { baseName } from './editor/tabs'
 import { Folder, type FolderContext } from './Folder'
 import { below, Menu, type MenuItem, type MenuPoint } from './Menu'
@@ -20,7 +21,8 @@ function buildTree(rows: SessionRow[]): Map<string, Node[]> {
   const roots: Node[] = []
   for (const n of nodes.values()) {
     const parent = n.row.forkedFrom && nodes.get(n.row.forkedFrom.sessionId)
-    if (parent) parent.children.push(n)
+    // A fork moved to another folder, or left behind by its parent, is listed where it runs.
+    if (parent && parent.row.cwd === n.row.cwd) parent.children.push(n)
     else roots.push(n)
   }
   const settle = (n: Node): number => {
@@ -157,12 +159,21 @@ export function Sidebar(): React.JSX.Element {
 function Item({ node, indent, forkDepth }: { node: Node; indent: number; forkDepth: number }): React.JSX.Element {
   const { row, children } = node
   const { convs, current, panes } = useStore()
+  const [menuAt, setMenuAt] = useState<MenuPoint | null>(null)
   const shown = panes.some((p) => p.kind === 'chat' && p.conv === row.id)
   const conv = convs[row.id]
   const status = conv?.asks.length ? 'asking' : conv?.running ? 'running' : ''
   return (
     <li>
-      <div className={`row ${row.id === current ? 'current' : shown ? 'shown' : ''} ${row.archived ? 'archived' : ''}`} style={{ paddingLeft: indent + Math.min(forkDepth, 6) * 14 }}>
+      <div
+        className={`row ${row.id === current ? 'current' : shown ? 'shown' : ''} ${row.archived ? 'archived' : ''}`}
+        style={{ paddingLeft: indent + Math.min(forkDepth, 6) * 14 }}
+        {...draggableChat(row)}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          setMenuAt({ x: event.clientX, y: event.clientY })
+        }}
+      >
         <button className="row-main" onClick={(e) => void attempt(() => open(row.id, e.ctrlKey))} title={row.title} aria-current={row.id === current}>
           {forkDepth > 0 && <span className="fork-mark" aria-label="Fork">⑂</span>}
           <span className="row-title">{row.title}</span>
@@ -180,6 +191,24 @@ function Item({ node, indent, forkDepth }: { node: Node; indent: number; forkDep
           {row.archived ? '↩' : '×'}
         </button>
       </div>
+      {menuAt && (
+        <Menu
+          at={menuAt}
+          close={() => setMenuAt(null)}
+          items={[
+            { label: 'Open', run: () => open(row.id) },
+            { label: 'Open beside', keys: 'Ctrl+click', run: () => open(row.id, true) },
+            {
+              label: 'Move to another folder…',
+              run: async () => {
+                const folder = await api.pickFolder()
+                if (folder) await moveChatAndShow(row.id, folder)
+              }
+            },
+            { label: row.archived ? 'Unarchive' : 'Archive', run: () => api.archive(row.id, !row.archived) }
+          ]}
+        />
+      )}
       {children.length > 0 && <ul>{children.map((c) => <Item key={c.row.id} node={c} indent={indent} forkDepth={forkDepth + 1} />)}</ul>}
     </li>
   )

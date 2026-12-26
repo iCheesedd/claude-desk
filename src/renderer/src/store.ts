@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { closeTabs, dirName } from './editor/tabs'
+import { baseName, closeTabs, dirName } from './editor/tabs'
 import { formatShell, parseShell } from '../../shared/shell'
 import type { Activity, Api, AppEvent, Capabilities, ImageBlock, Mode, Msg, PermissionAsk, SessionRow } from '../../shared/types'
 
@@ -271,6 +271,24 @@ export async function fork(id: string, upTo?: string, draft = '', beside = false
   const forkId = await api.fork(id, upTo)
   await refresh()
   await open(forkId, beside, { draft, images, mode: from?.mode, model: from?.model })
+}
+
+/**
+ * Moves the chat `id` to `folder`, where Claude then works. It stays open if it was.
+ *
+ * Returns the folder it is in now, or nothing if it was there already.
+ */
+export async function moveChat(id: string, folder: string): Promise<string | undefined> {
+  const row = state.rows.find((row) => row.id === id)
+  if (!row || row.cwd === folder) return
+
+  toast(`Moving “${row.title}”…`)
+  const movedTo = await api.moveChat(id, folder)
+  patchConv(id, { cwd: movedTo })
+  await refresh()
+  toast(`Moved to ${baseName(movedTo)}. Claude now uses that folder’s settings.`)
+
+  return movedTo
 }
 
 export const setDraft = (id: string, draft: string): void => patchConv(id, { draft })

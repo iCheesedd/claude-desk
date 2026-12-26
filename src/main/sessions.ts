@@ -18,6 +18,8 @@ interface Lineage {
   divergence?: string
 }
 
+const REMINDER = '<system-reminder>'
+
 // Lineage never changes once a session has a message of its own, so cache it then.
 const lineageCache = new Map<string, Lineage>()
 
@@ -46,6 +48,7 @@ async function readLineage(id: string, file: string): Promise<Lineage> {
       }
       if (e.type === 'user' && !e.isMeta) {
         const text = promptText(e.message?.content ?? '').trim()
+        if (text.startsWith(REMINDER)) continue // a note for Claude, such as the one after moving a chat
         const command = readShell(text)?.command
         result.divergence = (command ? `! ${command}` : text).split('\n')[0].slice(0, 120)
       }
@@ -58,7 +61,8 @@ async function readLineage(id: string, file: string): Promise<Lineage> {
   return result
 }
 
-async function sessionFiles(): Promise<Map<string, string>> {
+/** Returns the file of every saved conversation, by its id. */
+export async function sessionFiles(): Promise<Map<string, string>> {
   const files = new Map<string, string>()
   const dirs = await readdir(projectsDir, { withFileTypes: true }).catch(() => [])
   await Promise.all(

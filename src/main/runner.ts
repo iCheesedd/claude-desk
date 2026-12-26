@@ -6,6 +6,8 @@ import { query, type PermissionResult, type Query, type SDKMessage, type SDKUser
 import { formatShell } from '../shared/shell'
 import type { AppEvent, Block, Capabilities, Mode, PermissionReply, SendRequest } from '../shared/types'
 import { ActivityTracker } from './activity'
+import { moveChat } from './move'
+import { claudeEnded } from './processes'
 import { runShell, type ShellRun } from './shell'
 
 /** An async iterable we can push prompts into for as long as the session lives. */
@@ -37,6 +39,9 @@ function promptContent({ text, images }: SendRequest): SDKUserMessage['message']
   return text ? [...images, { type: 'text', text }] : images
 }
 
+/** How long a Claude Code process gets to end by itself, and then to end when told to. */
+const CLOSING_TIME_MS = 5_000
+
 interface Live {
   query: Query
   prompts: PromptStream
@@ -49,11 +54,13 @@ export class Runner {
   private live = new Map<string, Live>()
   private shells = new Map<string, ShellRun>()
   private trackers = new Map<string, ActivityTracker>()
+  /** Conversations being moved, with the folder each will be in. */
+  private moves = new Map<string, Promise<string>>()
   private asks = new Map<string, (r: PermissionReply) => void>()
 
   constructor(private emit: (e: AppEvent) => void) {}
 
-  owns = (id: string): boolean => this.live.has(id) || this.shells.has(id)
+  owns = (id: string): boolean => this.live.has(id) || this.shells.has(id) || this.moves.has(id)
   anyRunning = (): boolean => this.shells.size > 0 || [...this.live.values()].some((l) => l.running) || [...this.trackers.values()].some((t) => t.hasRunningTasks())
   liveIds = (): string[] => [...this.live.keys()]
 
@@ -64,6 +71,9 @@ export class Runner {
   }
 
   async send(req: SendRequest): Promise<void> {
+    const move = this.moves.get(req.sessionId)
+    if (move) return this.send({ ...req, cwd: await move.catch(() => req.cwd) })
+
     if (!existsSync(req.cwd)) throw new Error(`The folder ${req.cwd} no longer exists.`)
     if (req.command === undefined) return this.push(req)
 
@@ -239,6 +249,30 @@ export class Runner {
     clearTimeout(live.timer)
     live.timer = undefined
     live.pendingText = ''
+  }
+
+  /** Moves the conversation `id` to `folder`, unless something is still running in it. Returns the folder it ends up in. */
+  async move(id: string, folder: string): Promise<string> {
+    if (this.moves.has(id)) throw new Error('This chat is already being moved.')
+    if (this.live.get(id)?.running || this.shells.has(id)) throw new Error('Claude is still working in this chat. Wait until it is done, or stop it, then move it.')
+    if (this.trackers.get(id)?.hasRunningTasks()) throw new Error('This chat still has background work running. Stop it in the Activity panel, or wait, then move it.')
+
+    const move = moveChat(id, folder, () => this.close(id)).finally(() => this.moves.delete(id))
+    this.moves.set(id, move)
+
+    return move
+  }
+
+  /** Ends the idle Claude Code process of the conversation `id`. The next message starts a new one. */
+  private async close(id: string): Promise<void> {
+    const live = this.live.get(id)
+    if (!live) return
+
+    live.prompts.end()
+    if (await claudeEnded(id, CLOSING_TIME_MS)) return
+
+    live.query.close()
+    if (!(await claudeEnded(id, CLOSING_TIME_MS))) throw new Error('Claude Code did not close this chat, so it was not moved.')
   }
 
   reply(requestId: string, r: PermissionReply): void {

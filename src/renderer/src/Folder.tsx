@@ -3,6 +3,7 @@ import type { Entry } from '../../shared/editor'
 import type { SessionRow } from '../../shared/types'
 import { FileRow, moveToTrash, NameInput } from './editor/FileRow'
 import { baseName, openFile, reviewChanges } from './editor/tabs'
+import { useChatDrop } from './chatDrag'
 import { below, Menu, type MenuItem, type MenuPoint } from './Menu'
 import type { Node } from './Sidebar'
 import { api, attempt, filesChanged, openTerminal, showPalette, startNew, toast } from './store'
@@ -34,6 +35,7 @@ export function Folder({ dir, depth, ctx, mark }: { dir: string; depth: number; 
   const { searching, showHidden, rows, filesTick, shape } = ctx
   const [listed, setListed] = useState<Entry[]>()
   const [menu, setMenu] = useState<{ at: MenuPoint; kind: 'add' | 'more' } | null>(null)
+  const drop = useChatDrop(dir)
   const expanded = searching || isOpen(dir, shape)
   const conversations = ctx.tree.get(dir) ?? []
 
@@ -66,8 +68,9 @@ export function Folder({ dir, depth, ctx, mark }: { dir: string; depth: number; 
   return (
     <li>
       <div
-        className={`folder ${mark ?? ''} ${conversations.length ? 'has-conversations' : ''} ${ctx.newIn === dir ? 'current' : ''}`}
+        className={`folder ${mark ?? ''} ${conversations.length ? 'has-conversations' : ''} ${ctx.newIn === dir ? 'current' : ''} ${drop.isOver ? 'drop-target' : ''}`}
         style={{ paddingLeft: indent }}
+        {...drop.target}
         onContextMenu={(e) => {
           e.preventDefault()
           setMenu({ at: { x: e.clientX, y: e.clientY }, kind: 'more' })

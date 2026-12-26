@@ -94,3 +94,16 @@ export async function ownClaudes(ids: string[]): Promise<Map<string, number>> {
   )
   return found
 }
+
+const CHECK_EVERY_MS = 50
+
+/** Waits until this app's Claude Code process for the conversation `id` has ended. Returns false if that takes longer than `limitMs`. */
+export async function claudeEnded(id: string, limitMs: number): Promise<boolean> {
+  const deadline = Date.now() + limitMs
+  while ((await ownClaudes([id])).size) {
+    if (Date.now() > deadline) return false
+    await new Promise((resolve) => setTimeout(resolve, CHECK_EVERY_MS))
+  }
+
+  return true
+}
