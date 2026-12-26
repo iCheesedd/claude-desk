@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { parseShell } from '../../shared/shell'
 import type { Mode } from '../../shared/types'
-import { attempt, send, setDraft, setMode, setModel, startNew, stop, toggleActivity, toast, unqueue, useStore, type Conv } from './store'
+import { ImageRow } from './ImageRow'
+import { MOST_IMAGES, pastedImages, readImages } from './images'
+import { addImages, attempt, clearDraft, getState, removeImage, send, setDraft, setMode, setModel, startNew, stop, toggleActivity, toast, unqueue, useStore, type Conv } from './store'
 
 const MODES: Record<Mode, string> = {
   default: 'Ask before acting',
@@ -27,24 +29,57 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
   }, [conv.id, conv.draft])
 
   const shell = parseShell(conv.draft)
+  const [filesBeingRead, setFilesBeingRead] = useState(0)
+  const isEmpty = !conv.draft.trim() && !conv.images.length
+
+  /** Attaches the images among `files` to this message, and says so if any can't be used. */
+  const attach = async (files: File[]): Promise<void> => {
+    setFilesBeingRead((count) => count + files.length)
+    const { images, problems } = await readImages(files)
+    setFilesBeingRead((count) => count - files.length)
+
+    // Another paste may have finished meanwhile, so count what is there now.
+    const attached = getState().convs[conv.id]?.images.length ?? 0
+    const room = Math.max(0, MOST_IMAGES - attached)
+    if (images.length > room) problems.push(`A message can hold ${MOST_IMAGES} images, so the rest were left out.`)
+
+    addImages(conv.id, images.slice(0, room))
+    if (problems.length) toast(problems.join(' '))
+  }
 
   const submit = (): void => {
     const text = conv.draft.trim()
-    if (!text) return
+    if (isEmpty || filesBeingRead) return
     if (shell && 'error' in shell) return toast(shell.error)
-    setDraft(conv.id, '')
-    if (text === '/clear') startNew(conv.cwd)
-    else void send(conv.id, text)
+    if (shell && conv.images.length) return toast("A command can't take images. Remove them, or the ! at the start.")
+    if (text === '/clear') {
+      setDraft(conv.id, '')
+      return startNew(conv.cwd)
+    }
+
+    clearDraft(conv.id)
+    void send(conv.id, { text, images: conv.images })
   }
 
   const typed = conv.draft.match(/^\/(\S*)$/)?.[1]
   const matches = typed === undefined ? [] : caps.commands.filter((c) => c.name.startsWith(typed) && c.name !== typed).slice(0, 7)
 
   return (
-    <div className={`composer ${shell ? 'shell' : ''}`}>
+    <div
+      className={`composer ${shell ? 'shell' : ''}`}
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes('Files')) event.preventDefault() // allows dropping here
+      }}
+      onDrop={(event) => {
+        if (!event.dataTransfer.files.length) return
+
+        event.preventDefault()
+        void attach([...event.dataTransfer.files])
+      }}
+    >
       {conv.queue.map((q, i) => (
         <div key={i} className="queued">
-          <span>Next: {q}</span>
+          <span>Next: {q.text}{q.images.length > 0 && ` (${q.images.length === 1 ? '1 image' : `${q.images.length} images`})`}</span>
           <button aria-label="Remove from queue" onClick={() => unqueue(conv.id, i)}>×</button>
         </div>
       ))}
@@ -59,6 +94,7 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
           ))}
         </ul>
       )}
+      <ImageRow images={conv.images} onRemove={(index) => { removeImage(conv.id, index); ref.current?.focus() }} />
       <textarea
         ref={ref}
         rows={1}
@@ -66,6 +102,13 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
         aria-label="Message Claude"
         placeholder={conv.running ? 'Queue a follow-up' : 'Message Claude, or / for commands'}
         onChange={(e) => setDraft(conv.id, e.target.value)}
+        onPaste={(event) => {
+          const files = pastedImages(event.clipboardData)
+          if (!files.length) return
+
+          event.preventDefault()
+          void attach(files)
+        }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return
           if (e.key === 'Enter' && !e.shiftKey) {
@@ -92,7 +135,7 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
         <span className="spacer" />
         {background > 0 && <button title="Show what is running" onClick={() => showActivity || toggleActivity()}>{background} in background</button>}
         {conv.running && <button onClick={() => void attempt(() => stop(conv.id))} title="Stop (Esc)">Stop</button>}
-        <button className="primary" disabled={!conv.draft.trim()} onClick={submit}>{conv.running ? 'Queue' : shell ? 'Run' : 'Send'}</button>
+        <button className="primary" disabled={isEmpty || filesBeingRead > 0} onClick={submit}>{conv.running ? 'Queue' : shell ? 'Run' : 'Send'}</button>
       </div>
     </div>
   )

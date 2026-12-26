@@ -24,8 +24,17 @@ export interface SessionRow {
   openElsewhere?: number
 }
 
+/** The kinds of image Claude can read. */
+export type ImageType = 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'
+
+export interface ImageBlock {
+  type: 'image'
+  source: { type: 'base64'; media_type: ImageType; data: string }
+}
+
 export interface Block {
   type: string
+  source?: ImageBlock['source']
   text?: string
   thinking?: string
   id?: string
@@ -63,6 +72,7 @@ export interface SendRequest {
   sessionId: string
   cwd: string
   text: string
+  images: ImageBlock[]
   uuid: string
   isNew: boolean
   /** Run this in the user's shell and save the result, instead of prompting Claude. */

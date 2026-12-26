@@ -33,6 +33,11 @@ Hidden folders are left out unless they hold a conversation; tick **Show hidden*
   live output, processes, hooks and how full its context is. Background work can be stopped one item at a time.
 - **Stop** ends the current reply but not background work. Quitting ends both, except processes that detached themselves.
 
+## Images
+
+Paste an image into the message box with Ctrl+V, or drag image files onto it. PNG, JPEG, GIF and WebP work, up to 10 in
+one message. Large images are made smaller to fit what Claude can see. Images use tokens, like text does.
+
 ## Forking and resuming
 
 - Click any conversation in the sidebar to resume it. Forks are nested under their parent.
