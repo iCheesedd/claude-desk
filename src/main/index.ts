@@ -1,7 +1,7 @@
 import { watch } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell } from 'electron'
 import { archiveSession, forkSession, renameSession, unarchiveSession } from '@anthropic-ai/claude-agent-sdk'
 import type { Api, AppEvent, Proc } from '../shared/types'
 import { createEditor } from './editor'
@@ -9,7 +9,7 @@ import { keepLauncherIconInStyle } from './launcher'
 import { loadCapabilities, Runner } from './runner'
 import { ownClaudes, processesFor } from './processes'
 import { openSessions, projectsDir, sessionRows, transcript } from './sessions'
-import { applySettings, readSettings, saveSettings } from './settings'
+import { applySettings, firstWindowColour, readSettings, saveSettings } from './settings'
 import { Terminals } from './terminals'
 
 // When started from inside a Claude Code session, don't let our sessions think they're its children.
@@ -128,8 +128,7 @@ function createWindow(): void {
     minWidth: 760,
     minHeight: 480,
     title: 'Claude Desk',
-    // The same as --bg in styles.css, so that nothing flashes before the page is drawn.
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1d1c1a' : '#fbfaf7',
+    backgroundColor: firstWindowColour(),
     webPreferences: { preload: path.join(import.meta.dirname, '../preload/index.cjs'), sandbox: true, contextIsolation: true }
   })
   const openOutside = (url: string): void => {

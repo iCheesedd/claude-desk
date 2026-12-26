@@ -1,12 +1,13 @@
 import { Fragment, lazy, Suspense, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ActivityPanel } from './Activity'
+import { showColours } from './appearance'
 import { Chat } from './Chat'
 import { Divider } from './Divider'
 import { Palette } from './editor/Palette'
 import { NORMAL_WIDTHS, setWidths, SMALLEST, smallestMiddle, useWidths, windowColumns } from './panels'
 import { Sidebar } from './Sidebar'
-import { attempt, focusPane, init, resizePanes, startNewInFolder, useStore, type Pane } from './store'
+import { api, attempt, focusPane, init, resizePanes, startNewInFolder, useStore, type Pane } from './store'
 import { TerminalPane } from './TerminalPane'
 import './styles.css'
 import './editor/files.css'
@@ -96,4 +97,5 @@ function App(): React.JSX.Element {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+// The user's own colours go on first, so that the app never appears in the wrong ones.
+void attempt(async () => showColours(await api.settings())).then(() => createRoot(document.getElementById('root')!).render(<App />))

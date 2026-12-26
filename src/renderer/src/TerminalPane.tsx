@@ -2,6 +2,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { useEffect, useRef } from 'react'
+import { isDark, onAppearanceChange } from './appearance'
 import { api, attempt, closePane, onTermData } from './store'
 
 // Resolved by the browser, so the terminal follows the app's light or dark colors.
@@ -12,7 +13,7 @@ function theme(el: HTMLElement): ITheme {
     probe.style.color = `var(--${name})`
     return getComputedStyle(probe).color
   }
-  const dark = matchMedia('(prefers-color-scheme: dark)').matches
+  const dark = isDark()
   const t: ITheme = {
     background: color('bg'),
     foreground: color('text'),
@@ -65,11 +66,9 @@ export function TerminalPane({ id, cwd, focused }: { id: string; cwd: string; fo
       frame = requestAnimationFrame(() => fit.fit())
     })
     resized.observe(el)
-    const scheme = matchMedia('(prefers-color-scheme: dark)')
-    const recolor = (): void => void (t.options.theme = theme(el))
-    scheme.addEventListener('change', recolor)
+    const stopRecoloring = onAppearanceChange(() => void (t.options.theme = theme(el)))
     return () => {
-      scheme.removeEventListener('change', recolor)
+      stopRecoloring()
       cancelAnimationFrame(frame)
       resized.disconnect()
       stopData()

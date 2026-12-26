@@ -1,6 +1,6 @@
 .file { display: flex; align-items: center; border-radius: 6px; }
-.file:hover { background: light-dark(#e6e2d8, #24221f); }
-.file.current { background: light-dark(#ddd8cb, #34312d); }
+.file:hover { background: var(--hover); }
+.file.current { background: var(--selected); }
 .file-main { flex: 1; min-width: 0; border: 0; background: none; padding: 3px 4px 3px 15px; text-align: left; overflow: hidden; text-overflow: ellipsis; }
 .file .row-action { display: none; opacity: 1; padding: 0 8px; }
 .file:hover .row-action, .file:focus-within .row-action { display: block; }
@@ -17,6 +17,6 @@
 .palette li button > * { overflow: hidden; text-overflow: ellipsis; }
 .palette li button > :last-child { flex: 1 1 0; min-width: 30%; font-size: 12.5px; text-align: right; }
 .palette li button > :first-child { flex: 0 1 auto; }
-.palette .selected, .palette li button:hover { background: light-dark(#ece8de, #3a3733); }
+.palette .selected, .palette li button:hover { background: var(--marked); }
 .tool-open { border: 0; background: none; padding: 0 6px; font-size: 12.5px; color: var(--fork); opacity: 0; }
 .tool summary:hover .tool-open, .tool-open:focus-visible, .tool[open] .tool-open { opacity: 1; }

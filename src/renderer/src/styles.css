@@ -1,4 +1,5 @@
-:root {
+/* The Settings window repeats the normal colours, so that it stays readable whatever the custom ones are. */
+:root, .settings {
   color-scheme: light dark;
   --bg: light-dark(#fbfaf7, #1d1c1a);
   --side: light-dark(#f1efe9, #171614);
@@ -12,6 +13,26 @@
   --good: light-dark(#2f7a45, #7cc48f);
   --bad: light-dark(#b3352f, #f08a80);
   --mono: ui-monospace, 'Ubuntu Mono', 'DejaVu Sans Mono', monospace;
+  /* Rows of a list: pointed at, open in another pane, open here, and marked by the keyboard. */
+  --hover: light-dark(#e6e2d8, #24221f);
+  --shown: light-dark(#e8e4da, #272421);
+  --selected: light-dark(#ddd8cb, #34312d);
+  --marked: light-dark(#ece8de, #3a3733);
+  --menu-hover: var(--side);
+}
+/* appearance.ts fills in the four custom colours. Everything else is worked out from them. */
+:root.custom-style {
+  --bg: var(--custom-background);
+  --side: var(--custom-foreground);
+  --raised: var(--custom-foreground);
+  --line: var(--custom-borders);
+  --text: var(--custom-text);
+  --muted: color-mix(in srgb, var(--text) 65%, var(--bg));
+  --hover: color-mix(in srgb, var(--text) 8%, var(--side));
+  --shown: color-mix(in srgb, var(--text) 5%, var(--side));
+  --selected: color-mix(in srgb, var(--text) 16%, var(--side));
+  --marked: color-mix(in srgb, var(--text) 12%, var(--side));
+  --menu-hover: var(--hover);
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14.5px/1.55 system-ui, sans-serif; }
@@ -48,8 +69,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .tree { flex: 1; overflow-y: auto; padding: 0 6px 12px; }
 .tree ul { list-style: none; margin: 0; padding: 0; }
 .folder { display: flex; align-items: center; border-radius: 6px; color: var(--muted); }
-.folder:hover, .folder:has([aria-expanded='true'].row-action) { background: light-dark(#e6e2d8, #24221f); }
-.folder.current { background: light-dark(#ddd8cb, #34312d); }
+.folder:hover, .folder:has([aria-expanded='true'].row-action) { background: var(--hover); }
+.folder.current { background: var(--selected); }
 .folder-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; border: 0; background: none; padding: 4px 4px 4px 0; text-align: left; }
 .folder-main span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .folder.has-conversations { color: var(--text); font-weight: 600; }
@@ -58,10 +79,10 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .folder:hover .row-action, .row-action[aria-expanded='true'] { opacity: 1; }
 .menu { position: fixed; inset: auto; margin: 0; padding: 4px; min-width: 200px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.22); }
 .menu button { display: flex; justify-content: space-between; gap: 24px; width: 100%; text-align: left; border: 0; background: none; padding: 5px 10px; }
-.menu button:hover, .menu button:focus-visible { background: var(--side); }
+.menu button:hover, .menu button:focus-visible { background: var(--menu-hover); }
 .row { display: flex; align-items: center; border-radius: 6px; }
-.row:hover { background: light-dark(#e6e2d8, #24221f); }
-.row.current { background: light-dark(#ddd8cb, #34312d); }
+.row:hover { background: var(--hover); }
+.row.current { background: var(--selected); }
 .row.archived { opacity: 0.6; }
 .row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 5px 4px 5px 0; text-align: left; }
 .row-title { flex: 1; overflow: hidden; text-overflow: ellipsis; }
@@ -70,7 +91,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .row .row-action { display: none; opacity: 1; padding: 2px 6px; }
 .row:hover .row-action, .row:focus-within .row-action { display: block; }
 .row:hover time, .row:focus-within time { display: none; }
-.row.shown { background: light-dark(#e8e4da, #272421); }
+.row.shown { background: var(--shown); }
 .row-action:focus-visible { opacity: 1; }
 .badge { font-size: 11.5px; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fork); flex: none; }
@@ -85,7 +106,11 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .settings fieldset { margin: 0; padding: 0; border: 0; }
 .settings legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
 .settings label { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; }
-.settings .unavailable { color: var(--muted); }
+.settings fieldset { min-height: 0; overflow-y: auto; }
+.settings .colours { margin-left: 5px; padding-left: 16px; border-left: 1px solid var(--line); }
+.settings .colours label { align-items: center; }
+.settings .colours input { flex: none; width: 44px; height: 26px; padding: 2px; cursor: pointer; }
+.settings .colours button { margin: 6px 0 2px; }
 .usage[open] { display: flex; flex-direction: column; }
 .usage::backdrop { background: rgb(0 0 0 / 0.15); }
 .usage header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -181,7 +206,7 @@ pre.add { background: light-dark(#e7f3e9, #1f3024); }
 .image button { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; padding: 0; border-radius: 50%; line-height: 1; }
 .commands { list-style: none; margin: 0 0 8px; padding: 0 0 6px; border-bottom: 1px solid var(--line); }
 .commands button { width: 100%; text-align: left; border: 0; background: none; overflow: hidden; text-overflow: ellipsis; padding: 3px 4px; }
-.commands button:hover { background: var(--side); }
+.commands button:hover { background: var(--menu-hover); }
 .elsewhere { display: flex; align-items: center; gap: 14px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--raised); }
 
 .ask { border: 1px solid var(--accent); border-radius: 12px; background: var(--raised); padding: 12px 14px; margin-bottom: 10px; max-height: 60vh; overflow-y: auto; }

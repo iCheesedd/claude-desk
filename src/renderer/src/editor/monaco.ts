@@ -3,6 +3,7 @@ import EditorWorker from 'monaco-editor/editor/editor.worker?worker'
 import CssWorker from 'monaco-editor/language/css/css.worker?worker'
 import HtmlWorker from 'monaco-editor/language/html/html.worker?worker'
 import JsonWorker from 'monaco-editor/language/json/json.worker?worker'
+import { customColours, isDark, onAppearanceChange } from '../appearance'
 
 self.MonacoEnvironment = {
   getWorker: (_, label) => {
@@ -21,9 +22,32 @@ for (const d of [monaco.typescript.typescriptDefaults, monaco.typescript.javascr
 
 monaco.editor.defineTheme('desk-light', { base: 'vs', inherit: true, rules: [], colors: { 'editor.background': '#fbfaf7', 'editorGutter.background': '#fbfaf7', 'editorStickyScroll.background': '#fbfaf7', 'minimap.background': '#fbfaf7' } })
 monaco.editor.defineTheme('desk-dark', { base: 'vs-dark', inherit: true, rules: [], colors: { 'editor.background': '#1d1c1a', 'editorGutter.background': '#1d1c1a', 'editorStickyScroll.background': '#1d1c1a', 'minimap.background': '#1d1c1a' } })
-const dark = matchMedia('(prefers-color-scheme: dark)')
-const applyTheme = (): void => monaco.editor.setTheme(dark.matches ? 'desk-dark' : 'desk-light')
-dark.addEventListener('change', applyTheme)
+
+/** Gives every editor the app's colours. In a custom style, code keeps its light or dark highlighting. */
+function applyTheme(): void {
+  const colours = customColours()
+  if (!colours) return monaco.editor.setTheme(isDark() ? 'desk-dark' : 'desk-light')
+
+  const { borders, background, text, foreground } = colours
+  monaco.editor.defineTheme('desk-custom', {
+    base: isDark() ? 'vs-dark' : 'vs',
+    inherit: true,
+    rules: [],
+    colors: {
+      'editor.background': background,
+      'editorGutter.background': background,
+      'editorStickyScroll.background': background,
+      'minimap.background': background,
+      'editor.foreground': text,
+      'editorWidget.background': foreground,
+      'editorWidget.foreground': text,
+      'editorWidget.border': borders
+    }
+  })
+  monaco.editor.setTheme('desk-custom')
+}
+
+onAppearanceChange(applyTheme)
 applyTheme()
 
 export const editorOptions = {

@@ -1,9 +1,17 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { app, nativeTheme } from 'electron'
-import { NORMAL_SETTINGS, STYLES, type Settings } from '../shared/settings'
+import { isDarkColour, NORMAL_COLOURS, NORMAL_SETTINGS, STYLES, type Colours, type Settings } from '../shared/settings'
 
 const settingsFile = (): string => path.join(app.getPath('userData'), 'settings.json')
+
+/** Returns `saved` if it holds every colour, correctly written. */
+function readColours(saved: Partial<Colours> | undefined): Colours | undefined {
+  const names = Object.keys(NORMAL_COLOURS.light) as (keyof Colours)[]
+  const isComplete = names.every((name) => /^#[0-9a-f]{6}$/i.test(String(saved?.[name])))
+
+  return isComplete ? (saved as Colours) : undefined
+}
 
 /** Returns the saved settings, with the normal value for any that are missing or damaged. */
 export function readSettings(): Settings {
@@ -15,20 +23,37 @@ export function readSettings(): Settings {
     // Nothing has been saved yet, or the file is damaged.
   }
 
-  return { style: STYLES.find((style) => style === saved?.style) ?? NORMAL_SETTINGS.style }
+  const colours = readColours(saved?.colours)
+  const style = STYLES.find((name) => name === saved?.style) ?? NORMAL_SETTINGS.style
+
+  return {
+    style: style === 'custom' && !colours ? NORMAL_SETTINGS.style : style,
+    colours,
+    startedFrom: saved?.startedFrom === 'light' || saved?.startedFrom === 'dark' ? saved.startedFrom : undefined
+  }
 }
 
 /**
  * Puts `settings` into effect.
  *
- * Electron tells the page which style to use, so the editor, terminals and colours all follow by themselves.
+ * Electron tells the page whether it is light or dark, so the editor, terminals and colours all follow by themselves.
+ * A custom style counts as whichever suits its background.
  */
-export function applySettings(settings: Settings): void {
-  nativeTheme.themeSource = settings.style
+export function applySettings({ style, colours }: Settings): void {
+  if (style !== 'custom') nativeTheme.themeSource = style
+  else if (colours) nativeTheme.themeSource = isDarkColour(colours.background) ? 'dark' : 'light'
 }
 
 /** Remembers `settings` and puts them into effect. */
 export function saveSettings(settings: Settings): void {
   writeFileSync(settingsFile(), JSON.stringify(settings, null, 2))
   applySettings(settings)
+}
+
+/** Returns the colour of the window before its page is drawn. It matches the page, so that nothing flashes. */
+export function firstWindowColour(): string {
+  const { style, colours } = readSettings()
+  if (style === 'custom' && colours) return colours.background
+
+  return NORMAL_COLOURS[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'].background
 }
