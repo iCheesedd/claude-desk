@@ -1,4 +1,5 @@
 import type { EditorApi, EditorEvent } from './editor'
+import type { Settings } from './settings'
 import type { Usage } from './usage'
 import type { ModelInfo, PermissionMode, PermissionUpdate, SlashCommand } from '@anthropic-ai/claude-agent-sdk'
 
@@ -156,6 +157,8 @@ export interface Api extends EditorApi {
   setMode(sessionId: string, mode: Mode): Promise<void>
   setModel(sessionId: string, model: string): Promise<void>
   reply(requestId: string, reply: PermissionReply): Promise<void>
+  settings(): Promise<Settings>
+  saveSettings(settings: Settings): Promise<void>
   copy(text: string): Promise<void>
   clipboard(): Promise<string>
   stopTask(sessionId: string, taskId: string): Promise<void>

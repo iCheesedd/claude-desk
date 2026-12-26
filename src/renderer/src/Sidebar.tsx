@@ -3,6 +3,7 @@ import type { SessionRow } from '../../shared/types'
 import { baseName } from './editor/tabs'
 import { Folder, type FolderContext } from './Folder'
 import { below, Menu, type MenuItem, type MenuPoint } from './Menu'
+import { SettingsWindow } from './Settings'
 import { api, attempt, closePane, currentFolder, open, openTerminal, setShowHidden, showPalette, startNew, startNewInFolder, toggleActivity, useStore } from './store'
 import { shapeOf, showKind, startNaming, type Shape } from './tree'
 import { TreeBar } from './TreeBar'
@@ -47,6 +48,7 @@ export function Sidebar(): React.JSX.Element {
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const [newMenu, setNewMenu] = useState<MenuPoint | null>(null)
+  const [showSettings, setShowSettings] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -55,6 +57,7 @@ export function Sidebar(): React.JSX.Element {
       const { focus } = latest.current
       const cwd = currentFolder()
       if (e.key === '`' && cwd) openTerminal(cwd)
+      else if (e.key === ',') setShowSettings(true)
       else if (e.shiftKey && e.code === 'KeyW' && focus) void attempt(() => closePane(focus))
       else if ((e.target as Element).closest('.terminal')) return // everything else belongs to the shell
       else if (e.key === 'p' && cwd) showPalette({ mode: 'files', dir: cwd })
@@ -141,8 +144,12 @@ export function Sidebar(): React.JSX.Element {
           <label><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived ({archivedCount})</label>
         )}
         <label title="Files and folders whose names start with a dot"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> Show hidden</label>
-        <UsageTotal />
+        <div className="sidebar-foot">
+          <UsageTotal />
+          <button className="settings-button" aria-haspopup="dialog" title="Settings (Ctrl+,)" onClick={() => setShowSettings(true)}>Settings</button>
+        </div>
       </div>
+      {showSettings && <SettingsWindow close={() => setShowSettings(false)} />}
     </nav>
   )
 }

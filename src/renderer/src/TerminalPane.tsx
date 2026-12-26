@@ -50,7 +50,7 @@ export function TerminalPane({ id, cwd, focused }: { id: string; cwd: string; fo
     t.onResize(({ cols, rows }) => void api.termResize(id, cols, rows))
     t.attachCustomKeyEventHandler((e) => {
       if (e.type !== 'keydown' || !e.ctrlKey) return true
-      if (e.key === '`') return false // leave the app's own shortcut to the app
+      if (e.key === '`' || e.key === ',') return false // leave the app's own shortcuts to the app
       if (!e.shiftKey) return true
       if (e.code === 'KeyC') void api.copy(t.getSelection())
       else if (e.code === 'KeyV') void api.clipboard().then((text) => t.paste(text))

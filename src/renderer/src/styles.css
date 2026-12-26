@@ -76,9 +76,16 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fork); flex: none; }
 .dot.asking { background: var(--accent); }
 .sidebar-bottom { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
-.usage-total { flex: 1 0 100%; border: 0; background: none; padding: 2px 0; font-size: inherit; text-align: left; color: inherit; }
-.usage-total:hover { color: var(--text); text-decoration: underline; }
+.sidebar-foot { display: flex; flex: 1 0 100%; gap: 14px; }
+.usage-total, .settings-button { border: 0; background: none; padding: 2px 0; font-size: inherit; text-align: left; color: inherit; }
+.usage-total { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.usage-total:hover, .settings-button:hover { color: var(--text); text-decoration: underline; }
 .usage { width: min(820px, 92vw); max-height: 80vh; margin: auto; padding: 14px 18px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 40px rgb(0 0 0 / 0.3); }
+.settings { width: min(380px, 92vw); }
+.settings fieldset { margin: 0; padding: 0; border: 0; }
+.settings legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
+.settings label { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; }
+.settings .unavailable { color: var(--muted); }
 .usage[open] { display: flex; flex-direction: column; }
 .usage::backdrop { background: rgb(0 0 0 / 0.15); }
 .usage header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }

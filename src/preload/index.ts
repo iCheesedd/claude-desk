@@ -3,7 +3,7 @@ import type { Api, AppEvent } from '../shared/types'
 
 const methods = [
   'listSessions', 'transcript', 'fork', 'rename', 'archive', 'pickFolder', 'showFolder', 'capabilities',
-  'send', 'interrupt', 'setMode', 'setModel', 'reply', 'copy', 'clipboard',
+  'send', 'interrupt', 'setMode', 'setModel', 'reply', 'copy', 'clipboard', 'settings', 'saveSettings',
   'stopTask', 'taskOutput', 'processes', 'endProcess',
   'termOpen', 'termWrite', 'termDrawn', 'termResize', 'termClose',
   'listFolder', 'readFile', 'writeFile', 'createFile', 'createFolder', 'renamePath', 'trash', 'watchFiles',

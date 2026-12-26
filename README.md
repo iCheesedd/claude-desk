@@ -66,6 +66,10 @@ Python and TypeScript have completion, errors, go to definition, find references
 To add a language, add an entry to `src/main/editor/languages.ts`. Rust is listed and starts working once
 rust-analyzer is installed.
 
+## Settings
+
+**Settings** at the bottom of the sidebar has the style: light, dark, or the same as your computer. A custom style is planned.
+
 ## Token usage
 
 The bottom of the sidebar shows the tokens used by all chats, and the top of each chat shows its own. Click the total for
@@ -82,7 +86,7 @@ keyboard input, so `sudo` prompts and editors won't work. Esc stops a running co
 
 ## Keys
 
-Enter send · Shift+Enter new line · Esc stop · Ctrl+N new conversation · Ctrl+K search · Ctrl+\ split · Ctrl+` terminal · Ctrl+J activity · Ctrl+Shift+W close pane ·
+Enter send · Shift+Enter new line · Esc stop · Ctrl+N new conversation · Ctrl+K search · Ctrl+\ split · Ctrl+` terminal · Ctrl+J activity · Ctrl+, settings · Ctrl+Shift+W close pane ·
 Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close tab · Ctrl+L ask Claude · F12 definition · F2 rename · Tab complete a /command
 
 ## Good to know

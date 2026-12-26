@@ -1,13 +1,14 @@
 import { watch } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron'
 import { archiveSession, forkSession, renameSession, unarchiveSession } from '@anthropic-ai/claude-agent-sdk'
 import type { Api, AppEvent, Proc } from '../shared/types'
 import { createEditor } from './editor'
 import { loadCapabilities, Runner } from './runner'
 import { ownClaudes, processesFor } from './processes'
 import { openSessions, projectsDir, sessionRows, transcript } from './sessions'
+import { applySettings, readSettings, saveSettings } from './settings'
 import { Terminals } from './terminals'
 
 // When started from inside a Claude Code session, don't let our sessions think they're its children.
@@ -53,6 +54,8 @@ const api: Omit<Api, 'onEvent'> = {
   setMode: (id, mode) => runner.setMode(id, mode),
   setModel: (id, model) => runner.setModel(id, model),
   reply: async (requestId, r) => runner.reply(requestId, r),
+  settings: async () => readSettings(),
+  saveSettings: async (settings) => saveSettings(settings),
   copy: async (text) => clipboard.writeText(text),
   clipboard: async () => clipboard.readText(),
   stopTask: (id, taskId) => runner.stopTask(id, taskId),
@@ -124,7 +127,8 @@ function createWindow(): void {
     minWidth: 760,
     minHeight: 480,
     title: 'Claude Desk',
-    backgroundColor: '#1d1c1a',
+    // The same as --bg in styles.css, so that nothing flashes before the page is drawn.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1d1c1a' : '#fbfaf7',
     webPreferences: { preload: path.join(import.meta.dirname, '../preload/index.cjs'), sandbox: true, contextIsolation: true }
   })
   const openOutside = (url: string): void => {
@@ -179,6 +183,7 @@ if (!app.requestSingleInstanceLock()) {
         }
       ])
     )
+    applySettings(readSettings())
     createWindow()
     win!.setMenuBarVisibility(false)
     watchSessions()
