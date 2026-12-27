@@ -4,8 +4,10 @@ import { draggableChat, moveChatAndShow } from './chatDrag'
 import { baseName } from './editor/tabs'
 import { Folder, type FolderContext } from './Folder'
 import { below, Menu, type MenuItem, type MenuPoint } from './Menu'
+import { isInRoot } from './root'
+import { RootButton } from './RootButton'
 import { SettingsWindow } from './Settings'
-import { api, attempt, closePane, currentFolder, open, openTerminal, setShowHidden, showPalette, startNew, startNewInFolder, toggleActivity, useStore } from './store'
+import { api, attempt, closePane, currentFolder, getState, open, openTerminal, setShowHidden, showPalette, startNew, startNewInFolder, toggleActivity, useStore } from './store'
 import { shapeOf, showKind, startNaming, type Shape } from './tree'
 import { TreeBar } from './TreeBar'
 import { UsageTotal } from './Usage'
@@ -44,7 +46,7 @@ export function ago(ms: number): string {
 
 export function Sidebar(): React.JSX.Element {
   const store = useStore()
-  const { rows, convs, current, panes, showHidden, filesTick } = store
+  const { root = null, rows, convs, current, panes, showHidden, filesTick } = store
   const latest = useRef(store)
   latest.current = store
   const [search, setSearch] = useState('')
@@ -76,7 +78,7 @@ export function Sidebar(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const archivedCount = rows.filter((r) => r.archived).length
+  const archivedCount = rows.filter((r) => r.archived && isInRoot(r.cwd, root)).length
   const conv = current ? convs[current] : undefined
   const isNew = !!conv && !rows.some((r) => r.id === conv.id)
   useEffect(() => {
@@ -84,13 +86,13 @@ export function Sidebar(): React.JSX.Element {
   }, [isNew, conv?.id])
 
   const searching = !!search.trim()
-  const here = conv?.cwd
+  const here = conv?.cwd ?? root ?? undefined
   const openFiles = panes.flatMap((p) => (p.kind === 'editor' ? (p.tabs.find((t) => t.id === p.active)?.path ?? []) : [])).join('\n')
   // Everything the tree needs, replaced only when one of these changes, so it isn't drawn again for every word Claude writes.
   const [ctx, shape] = useMemo((): [FolderContext, Shape] => {
-    const listed = rows.filter((r) => showArchived || !r.archived)
+    const listed = rows.filter((r) => (showArchived || !r.archived) && isInRoot(r.cwd, root))
     // The chat in use has a place in the tree even before its first message.
-    const whole = shapeOf([...new Set([...listed.map((r) => r.cwd), ...(here ? [here] : [])])])
+    const whole = shapeOf([...new Set([...listed.map((r) => r.cwd), ...(here && isInRoot(here, root) ? [here] : [])])], root)
     const q = search.trim().toLowerCase()
     const tree = buildTree(listed.filter((r) => !q || `${r.title} ${r.cwd}`.toLowerCase().includes(q)))
     const name = (dir: string, kind: 'file' | 'folder'): void => {
@@ -117,11 +119,12 @@ export function Sidebar(): React.JSX.Element {
       },
       whole
     ]
-  }, [rows, showArchived, search, here, isNew, showHidden, filesTick, openFiles])
+  }, [root, rows, showArchived, search, here, isNew, showHidden, filesTick, openFiles])
   const folders = useMemo(() => <ul>{ctx.shape.tops.map((dir) => <Folder key={dir} dir={dir} depth={0} ctx={ctx} />)}</ul>, [ctx])
 
   return (
     <nav className="sidebar" aria-label="Conversations">
+      <RootButton />
       <div className="sidebar-top">
         <input ref={searchRef} type="search" placeholder="Search (Ctrl+K)" aria-label="Search conversations" value={search} onChange={(e) => setSearch(e.target.value)} />
         <button aria-haspopup="menu" aria-expanded={!!newMenu} title="Add a chat, file or folder" onClick={(e) => setNewMenu(below(e.currentTarget))}>New</button>
@@ -201,7 +204,7 @@ function Item({ node, indent, forkDepth }: { node: Node; indent: number; forkDep
             {
               label: 'Move to another folder…',
               run: async () => {
-                const folder = await api.pickFolder()
+                const folder = await api.pickFolder(getState().root ?? undefined)
                 if (folder) await moveChatAndShow(row.id, folder)
               }
             },

@@ -5,9 +5,11 @@ import { showColours } from './appearance'
 import { Chat } from './Chat'
 import { Divider } from './Divider'
 import { Palette } from './editor/Palette'
+import { baseName } from './editor/tabs'
 import { NORMAL_WIDTHS, setWidths, SMALLEST, smallestMiddle, useWidths, windowColumns } from './panels'
 import { Sidebar } from './Sidebar'
-import { api, attempt, focusPane, init, resizePanes, startNewInFolder, useStore, type Pane } from './store'
+import { StartScreen } from './StartScreen'
+import { api, attempt, focusPane, init, resizePanes, startNew, startNewInFolder, useStore, type Pane } from './store'
 import { TerminalPane } from './TerminalPane'
 import './styles.css'
 import './editor/files.css'
@@ -37,9 +39,12 @@ function PaneDivider({ left, right }: { left: Pane; right: Pane }): React.JSX.El
 
 /** The whole window: sidebar, open panes and activity panel. */
 function App(): React.JSX.Element {
-  const { convs, panes, focus, showActivity, palette, toast } = useStore()
+  const { root, convs, panes, focus, showActivity, palette, toast } = useStore()
   const widths = useWidths()
   useEffect(init, [])
+  const message = toast && <div className="toast" role="status">{toast}</div>
+
+  if (root === undefined) return <><StartScreen />{message}</>
 
   return (
     <div className="app" style={{ gridTemplateColumns: windowColumns(widths, panes.length, showActivity) }}>
@@ -75,7 +80,11 @@ function App(): React.JSX.Element {
         {!panes.length && (
           <div className="welcome">
             <p className="muted">Pick a conversation on the left, or</p>
-            <button className="primary" onClick={() => void attempt(startNewInFolder)}>Choose a folder to start</button>
+            {root ? (
+              <button className="primary" onClick={() => startNew(root)}>New chat in {baseName(root)}</button>
+            ) : (
+              <button className="primary" onClick={() => void attempt(startNewInFolder)}>Choose a folder to start</button>
+            )}
           </div>
         )}
       </main>
@@ -92,7 +101,7 @@ function App(): React.JSX.Element {
         </>
       )}
       {palette && <Palette key={palette.mode} {...palette} />}
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {message}
     </div>
   )
 }

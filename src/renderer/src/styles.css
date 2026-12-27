@@ -54,7 +54,10 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .app { display: grid; height: 100vh; }
 
 .sidebar { display: flex; flex-direction: column; min-height: 0; background: var(--side); }
-.sidebar-top { display: flex; gap: 8px; padding: 12px 12px 8px; }
+.root-button { display: flex; align-items: center; gap: 6px; margin: 10px 12px 0; padding: 4px 8px; border-color: transparent; background: none; font-weight: 600; text-align: left; }
+.root-button:hover, .root-button[aria-expanded='true'] { background: var(--hover); }
+.root-name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-top { display: flex; gap: 8px; padding: 8px 12px; }
 .sidebar-top input { flex: 1; min-width: 0; }
 .views { display: flex; }
 .views button { border-radius: 0; margin-left: -1px; }
@@ -138,6 +141,17 @@ main { display: flex; min-width: 0; min-height: 0; overflow-x: auto; }
 .term-host .xterm { height: 100%; }
 .term-host .xterm-viewport { background-color: transparent !important; }
 .welcome { margin: auto; text-align: center; }
+.start { height: 100vh; padding: 24px; overflow-y: auto; }
+.start-choices { width: min(480px, 100%); margin: auto; }
+.start h1 { margin: 0 0 16px; font-size: 20px; }
+.start ul { margin: 0 0 14px; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); overflow: hidden; }
+.start li { display: flex; align-items: center; padding-right: 6px; }
+.start li + li { border-top: 1px solid var(--line); }
+.start li:hover { background: var(--menu-hover); }
+.start-root { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 9px 14px; border: 0; background: none; text-align: left; }
+.start-root span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start-root:focus-visible { outline-offset: -2px; }
+.start-other { display: flex; gap: 8px; }
 .top { display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
 .titles { flex: 1; min-width: 0; }
 .titles > .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

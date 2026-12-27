@@ -37,12 +37,15 @@ export const useTree = (): TreeState => useSyncExternalStore((l) => (listeners.a
 export const isInside = (dir: string, parent: string): boolean =>
   dir !== parent && dir.startsWith(parent.endsWith('/') ? parent : `${parent}/`)
 
-export function shapeOf(chatDirs: string[]): Shape {
+/** Works out where the tree starts for these folders with chats: at `root`, or else at the outermost of them. */
+export function shapeOf(chatDirs: string[], root?: string | null): Shape {
+  if (root) return { chatDirs, tops: [root] }
+
   return { chatDirs, tops: chatDirs.filter((d) => !chatDirs.some((other) => isInside(d, other))) }
 }
 
 const leadsToChat = (dir: string, { chatDirs }: Shape): boolean => chatDirs.some((d) => d === dir || isInside(d, dir))
-export const isOpen = (dir: string, shape: Shape): boolean => state.open[dir] ?? leadsToChat(dir, shape)
+export const isOpen = (dir: string, shape: Shape): boolean => state.open[dir] ?? (shape.tops.includes(dir) || leadsToChat(dir, shape))
 
 /** The folders to list inside `dir`. Those on the way to a chat are always there, even hidden ones. */
 export function foldersIn(dir: string, listed: Entry[], shape: Shape): string[] {

@@ -151,7 +151,9 @@ export interface Api extends EditorApi {
   archive(sessionId: string, archived: boolean): Promise<void>
   /** Moves a conversation to `folder`. Resolves to the folder it now runs in, with links resolved. */
   moveChat(sessionId: string, folder: string): Promise<string>
-  pickFolder(): Promise<string | null>
+  /** Asks the user for a folder, starting in `startIn`. Resolves to its real path, with links resolved. */
+  pickFolder(startIn?: string): Promise<string | null>
+  isFolder(dir: string): Promise<boolean>
   showFolder(dir: string): Promise<void>
   capabilities(): Promise<Capabilities>
   send(req: SendRequest): Promise<void>
@@ -173,7 +175,8 @@ export interface Api extends EditorApi {
   termWrite(id: string, data: string): Promise<void>
   termDrawn(id: string, chars: number): Promise<void>
   termResize(id: string, cols: number, rows: number): Promise<void>
-  /** Resolves false if the user chose to keep a busy terminal. */
-  termClose(id: string): Promise<boolean>
+  /** Asks first if any of these terminals is running something. Resolves false if the user wants to keep them. */
+  termMayClose(ids: string[]): Promise<boolean>
+  termClose(id: string): Promise<void>
   onEvent(fn: (e: AppEvent) => void): () => void
 }

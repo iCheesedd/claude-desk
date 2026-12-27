@@ -74,14 +74,18 @@ export async function closeTabs(pane: string, ids: string[]): Promise<boolean> {
   return true
 }
 
-/** Close every tab in every editor, side by side ones too. If the user cancels, nothing closes. */
-export async function closeAllEditors(): Promise<void> {
+/** Asks about unsaved edits in every editor. Returns false if the user cancels, and otherwise the editors must close now. */
+export async function mayCloseEditors(): Promise<boolean> {
   const openTabs = editorPanes().flatMap((pane) => pane.tabs)
   const paths = openTabs.filter((tab) => tab.view !== 'edit').map((tab) => tab.path)
 
   // A file can be open in two editors, but should only be asked about once.
-  const uniquePaths = [...new Set(paths)]
-  if (!(await mayClose(uniquePaths))) return
+  return mayClose([...new Set(paths)])
+}
+
+/** Close every tab in every editor, side by side ones too. If the user cancels, nothing closes. */
+export async function closeAllEditors(): Promise<void> {
+  if (!(await mayCloseEditors())) return
 
   editorPanes().forEach((pane) => removePane(pane.id))
 }

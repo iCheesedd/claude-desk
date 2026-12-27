@@ -1,4 +1,5 @@
 import { watch } from 'node:fs'
+import { realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell } from 'electron'
@@ -42,10 +43,13 @@ const api: Omit<Api, 'onEvent'> = {
   rename: (id, title) => renameSession(id, title),
   archive: (id, archived) => (archived ? archiveSession(id) : unarchiveSession(id)),
   moveChat: (id, folder) => runner.move(id, folder),
-  pickFolder: async () => {
-    const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'createDirectory'] })
-    return r.filePaths[0] ?? null
+  pickFolder: async (startIn) => {
+    const { filePaths } = await dialog.showOpenDialog(win!, { defaultPath: startIn, properties: ['openDirectory', 'createDirectory'] })
+
+    // Claude Code saves chats under the real path, so a link has to be followed to find them.
+    return filePaths[0] ? realpath(filePaths[0]) : null
   },
+  isFolder: (dir) => stat(dir).then((info) => info.isDirectory(), () => false),
   showFolder: async (dir) => {
     const error = await shell.openPath(dir)
     if (error) throw new Error(error)
@@ -85,22 +89,22 @@ const api: Omit<Api, 'onEvent'> = {
   termWrite: async (id, data) => terminals.write(id, data),
   termDrawn: async (id, chars) => terminals.drawn(id, chars),
   termResize: async (id, cols, rows) => terminals.resize(id, cols, rows),
-  termClose: async (id) => {
-    const name = terminals.busyWith(id)
-    if (name) {
-      const { response } = await dialog.showMessageBox(win!, {
-        type: 'question',
-        message: `${name} is still running in this terminal`,
-        detail: 'Closing the terminal ends it.',
-        buttons: ['Keep open', 'Close terminal'],
-        defaultId: 0,
-        cancelId: 0
-      })
-      if (response === 0) return false
-    }
-    terminals.close(id)
-    return true
-  }
+  termMayClose: async (ids) => {
+    const running = ids.map((id) => terminals.busyWith(id)).filter((name) => name !== undefined)
+    if (!running.length) return true
+
+    const isOne = running.length === 1
+    const { response } = await dialog.showMessageBox(win!, {
+      type: 'question',
+      message: isOne ? `${running[0]} is still running in ${ids.length === 1 ? 'this' : 'a'} terminal` : `${running.join(', ')} are still running in terminals`,
+      detail: isOne ? 'Closing the terminal ends it.' : 'Closing the terminals ends them.',
+      buttons: ['Keep open', isOne ? 'Close terminal' : 'Close terminals'],
+      defaultId: 0,
+      cancelId: 0
+    })
+    return response !== 0
+  },
+  termClose: async (id) => terminals.close(id)
 }
 for (const [name, fn] of Object.entries(api)) {
   ipcMain.handle(name, (_e, ...args) => (fn as (...a: unknown[]) => unknown)(...args))

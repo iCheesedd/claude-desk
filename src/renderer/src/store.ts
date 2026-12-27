@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { baseName, closeTabs, dirName } from './editor/tabs'
+import { isInRoot } from './root'
 import { formatShell, parseShell } from '../../shared/shell'
 import type { Activity, Api, AppEvent, Capabilities, ImageBlock, Mode, Msg, PermissionAsk, SessionRow } from '../../shared/types'
 
@@ -60,7 +61,12 @@ export type PaneContent =
 
 export type Pane = { id: string; /** Share of the width. */ size: number } & PaneContent
 
+/** The folder the sidebar is limited to, or null for all folders. */
+export type Root = string | null
+
 interface State {
+  /** Missing until the user has chosen one, which they do every time the app opens. */
+  root?: Root
   rows: SessionRow[]
   convs: Record<string, Conv>
   panes: Pane[]
@@ -147,11 +153,14 @@ async function load(id: string): Promise<void> {
   if (!state.convs[id]?.driven) patchConv(id, { msgs, loaded: true })
 }
 
+/** Where the panes of `root` are saved. Each root has its own; those of all folders are the ones from before there were roots. */
+const panesKey = (root: Root | undefined): string => (root ? `panes:${root}` : 'panes')
+
 function layout(panes: Pane[], focus: string | null): void {
   const is = (id: string | null) => (p: Pane) => p.id === id && p.kind === 'chat'
   const chat = panes.find(is(focus)) ?? panes.find(is(state.chatPane)) ?? panes.find((p) => p.kind === 'chat')
   set({ panes, focus, chatPane: chat?.id ?? null, current: chat?.kind === 'chat' ? chat.conv : null })
-  localStorage.setItem('panes', JSON.stringify(panes))
+  localStorage.setItem(panesKey(state.root), JSON.stringify(panes))
 }
 
 export function addPane(content: PaneContent): void {
@@ -179,7 +188,8 @@ export function focusPane(id: string): void {
 
 export async function closePane(id: string): Promise<void> {
   const pane = state.panes.find((p) => p.id === id)
-  if (!pane || (pane.kind === 'terminal' && !(await api.termClose(id)))) return
+  if (!pane || (pane.kind === 'terminal' && !(await api.termMayClose([id])))) return
+  if (pane.kind === 'terminal') await api.termClose(id)
   if (pane.kind === 'editor') return void (await closeTabs(id, pane.tabs.map((t) => t.id)))
   removePane(id)
 }
@@ -195,7 +205,13 @@ export function resizePanes(sizes: Record<string, number>): void {
   layout(state.panes.map((p) => ({ ...p, size: sizes[p.id] ?? p.size })), state.focus)
 }
 
-/** Folder of the pane in use, for things opened next to it. */
+/** Returns the ids of the open terminals. */
+const terminalIds = (): string[] => state.panes.filter((pane) => pane.kind === 'terminal').map((pane) => pane.id)
+
+/** Asks about terminals that are running something. Returns false if the user wants to keep them. */
+export const mayCloseTerminals = (): Promise<boolean> => api.termMayClose(terminalIds())
+
+/** Folder of the pane in use, for things opened next to it. Without one, it's the root. */
 export function currentFolder(): string | undefined {
   const pane = state.panes.find((p) => p.id === state.focus)
   if (pane?.kind === 'terminal') return pane.cwd
@@ -205,7 +221,7 @@ export function currentFolder(): string | undefined {
     const file = pane.tabs.find((t) => t.id === pane.active)?.path
     if (file && !(chat && file.startsWith(`${chat}/`))) return dirName(file)
   }
-  return chat
+  return chat ?? state.root ?? undefined
 }
 
 export function setShowHidden(showHidden: boolean): void {
@@ -262,7 +278,7 @@ export function startNew(cwd: string, draft = '', beside = false, images: ImageB
 }
 
 export async function startNewInFolder(): Promise<void> {
-  const cwd = await api.pickFolder()
+  const cwd = await api.pickFolder(state.root ?? undefined)
   if (cwd) startNew(cwd)
 }
 
@@ -415,22 +431,38 @@ function onEvent(e: AppEvent): void {
   }
 }
 
+/**
+ * Limits the sidebar to `root` and puts the panes last open there on screen, in place of the current ones.
+ *
+ * Chats that Claude is working in go on without a pane. Ask about terminals and unsaved edits before this.
+ */
+export async function openRoot(root: Root): Promise<void> {
+  await rowsLoaded // before anything changes on screen, so that it changes only once
+
+  terminalIds().forEach((id) => void api.termClose(id))
+  const saved: Pane[] = JSON.parse(localStorage.getItem(panesKey(root)) ?? '[]')
+  set({ root, panes: [], focus: null, chatPane: null, current: null, palette: undefined })
+
+  for (const pane of saved) {
+    if (pane.kind !== 'chat') addPane(pane)
+    else await open(pane.conv, true).catch(() => {}) // skipped if it no longer exists
+  }
+  const sizes = state.panes.length === saved.length ? saved.map((pane) => pane.size) : []
+  layout(state.panes.map((pane, index) => ({ ...pane, size: sizes[index] ?? pane.size })), state.panes[0]?.id ?? null)
+  if (state.panes.length) return
+
+  const inRoot = state.rows.filter((row) => !row.archived && isInRoot(row.cwd, root))
+  const latest = inRoot.sort((one, other) => other.lastModified - one.lastModified)[0]
+  if (latest) await open(latest.id)
+}
+
+/** Ends when the list of chats is there for the first time. Reading many chats can take a moment. */
+let rowsLoaded: Promise<void> = Promise.resolve()
+
 export function init(): void {
   api.onEvent(onEvent)
   window.addEventListener('focus', filesChanged)
-  void attempt(async () => {
-    await refresh()
-    const saved: Pane[] = JSON.parse(localStorage.getItem('panes') ?? '[]')
-    for (const p of saved) {
-      if (p.kind !== 'chat') addPane(p)
-      else await open(p.conv, true).catch(() => {}) // skipped if it no longer exists
-    }
-    const sizes = state.panes.length === saved.length ? saved.map((p) => p.size) : []
-    layout(state.panes.map((p, i) => ({ ...p, size: sizes[i] ?? p.size })), state.panes[0]?.id ?? null)
-    if (state.panes.length) return
-    const latest = state.rows.filter((r) => !r.archived).sort((a, b) => b.lastModified - a.lastModified)[0]
-    if (latest) await open(latest.id)
-  })
+  rowsLoaded = attempt(refresh)
   api.capabilities().then(
     (caps) => set({ caps }),
     (e) => toast(`Claude Code could not start: ${errorText(e)}`)

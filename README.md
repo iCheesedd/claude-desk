@@ -15,6 +15,11 @@ the last build, so after changing the code run `npm run build`.
 
 ## Folders
 
+Each time you open the app, it asks which folder to work in. The sidebar then shows only that **root** and what's inside it, until
+you quit or pick another with the button at the top. **All folders** shows everything. Each root remembers its own open chats and
+panes. Claude keeps working in chats of the root you left; a dot on the button means one needs your answer.
+The root only limits what is listed, not what Claude can read.
+
 The sidebar shows the folders you have used Claude in. Expand one to see its subfolders and conversations.
 Press **+** on any folder to add a chat, file or folder there, or use **⋯** (or right-click) for the full menu.
 **New** offers the same for the folder of the chat you're using, or a chat in any other folder.
@@ -110,6 +115,7 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
 
 - `src/main/editor/`: files, git, search and language servers
 - `src/renderer/src/editor/`: tabs, documents, the editor views and the language server client
+- `src/renderer/src/root.ts`, `StartScreen.tsx`, `RootButton.tsx`: which folder the sidebar is limited to
 - `src/renderer/src/tree.ts`, `src/renderer/src/TreeBar.tsx`: which folders are open, and what the sidebar lists
 - `src/main/usage.ts`, `src/renderer/src/Usage.tsx`: token counts
 - `src/main/activity.ts`, `src/main/processes.ts`: what Claude is doing, and the processes behind it
