@@ -33,7 +33,7 @@ function Numbers({ usage }: { usage: Usage }): React.JSX.Element {
 }
 
 function UsageWindow({ close }: { close: () => void }): React.JSX.Element {
-  const { rows } = useStore()
+  const { agents, rows } = useStore()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => dialog.current?.showModal(), [])
   const used = rows.filter((r) => totalOf(r.usage) > 0).sort((a, b) => totalOf(b.usage) - totalOf(a.usage))
@@ -60,8 +60,8 @@ function UsageWindow({ close }: { close: () => void }): React.JSX.Element {
         </table>
       </div>
       <p className="muted small">
-        Claude re-reads the conversation from its cache at every step, so that is usually most of the total. It costs far less than new input.
-        A fork counts only what it used after splitting off. Deleted chats aren't included.
+        {agents.length > 1 ? 'Agents re-read the conversation from their' : `${agents[0].name} re-reads the conversation from its`} cache at every step, so that is usually most of the total. It costs far less than new input.
+        {agents.length > 1 ? ' Depending on the agent, a fork also counts what was used before it split off.' : ' A fork counts only what it used after splitting off.'} Deleted chats aren't included.
       </p>
     </dialog>
   )

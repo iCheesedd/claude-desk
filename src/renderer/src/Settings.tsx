@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NORMAL_COLOURS, type Colours, type Settings, type Style } from '../../shared/settings'
 import { isDark, showColours } from './appearance'
-import { api, attempt } from './store'
+import { api, attempt, newChatAgent, setNewChatAgent, useStore } from './store'
 
 const STYLE_CHOICES: { value: Style; label: string; note?: string }[] = [
   { value: 'light', label: 'Light' },
@@ -35,6 +35,7 @@ function ColourPickers({ colours, onPick, onReset }: { colours: Colours; onPick:
 
 /** The Settings window. Every choice takes effect and is saved at once. `close` is called when it closes. */
 export function SettingsWindow({ close }: { close: () => void }): React.JSX.Element | null {
+  const { agents } = useStore()
   const [settings, setSettings] = useState<Settings>()
   const dialog = useRef<HTMLDialogElement>(null)
   const isLoaded = settings !== undefined
@@ -68,6 +69,12 @@ export function SettingsWindow({ close }: { close: () => void }): React.JSX.Elem
     change({ style, startedFrom, colours: NORMAL_COLOURS[startedFrom] })
   }
 
+  /** Makes new chats use `agent`. */
+  const chooseAgent = (agent: string): void => {
+    setNewChatAgent(agent)
+    change({ newChatAgent: agent })
+  }
+
   return (
     <dialog ref={dialog} className="usage settings" aria-label="Settings" onClose={close} onClick={(event) => event.target === dialog.current && close()}>
       <header>
@@ -91,6 +98,17 @@ export function SettingsWindow({ close }: { close: () => void }): React.JSX.Elem
           />
         )}
       </fieldset>
+      {agents.length > 1 && (
+        <fieldset>
+          <legend>New chats use</legend>
+          {agents.map(({ id, name }) => (
+            <label key={id}>
+              <input type="radio" name="agent" checked={newChatAgent() === id} onChange={() => chooseAgent(id)} />
+              <span>{name}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
     </dialog>
   )
 }

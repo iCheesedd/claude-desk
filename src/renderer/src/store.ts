@@ -89,6 +89,8 @@ interface State {
   agents: AgentInfo[]
   /** By agent. Missing until the agent has answered. */
   caps: Record<string, Capabilities>
+  /** The agent the user chose for new chats, if any. It may no longer be installed. */
+  chosenAgent?: string
   toast?: string
 }
 
@@ -116,6 +118,12 @@ export const agentInfo = (id?: string): AgentInfo => state.agents.find((agent) =
 
 /** Returns the agent of the conversation `id`. */
 export const agentOf = (id: string): AgentInfo => agentInfo(state.convs[id]?.agent ?? state.rows.find((row) => row.id === id)?.agent)
+
+/** Returns the id of the agent for a chat that doesn't start from another chat. */
+export const newChatAgent = (): string => agentInfo(state.chosenAgent).id
+
+/** Makes `agent` the one that new chats use. */
+export const setNewChatAgent = (agent?: string): void => set({ chosenAgent: agent })
 
 /** Where the last choice of `setting` is saved. Agents have different modes and models; the first keeps the plain name. */
 const choiceKey = (setting: 'mode' | 'model', agent: string): string => (agent === state.agents[0].id ? setting : `${setting}:${agent}`)
@@ -284,9 +292,9 @@ export async function open(id: string, beside = false, extra: Partial<Conv> = {}
   if (!state.convs[id].driven && !state.convs[id].isNew) await load(id)
 }
 
-export function startNew(cwd: string, draft = '', beside = false, images: ImageBlock[] = []): void {
+/** Opens an empty chat in the folder `cwd`. A chat that starts from another one passes on that chat's `agent`. */
+export function startNew(cwd: string, draft = '', beside = false, images: ImageBlock[] = [], agent = newChatAgent()): void {
   const id = crypto.randomUUID()
-  const agent = agentOf(state.current ?? '').id // the one in use, or the first
   set({ convs: { ...state.convs, [id]: newConv(id, agent, cwd, { isNew: true, loaded: true, draft, images }) } })
   show(id, beside)
 }
@@ -321,6 +329,20 @@ export async function moveChat(id: string, folder: string): Promise<string | und
   return movedTo
 }
 
+/** The ids that agents gave to new chats, by the id each chat had before. */
+const newIds = new Map<string, string>()
+
+/** Calls the chat `from` by its new id `to` everywhere. */
+function changeId(from: string, to: string): void {
+  newIds.set(from, to)
+  const { [from]: conv, ...convs } = state.convs
+  const { [from]: activity, ...activities } = state.activity
+  if (!conv) return
+
+  set({ convs: { ...convs, [to]: { ...conv, id: to, isNew: false } }, activity: activity ? { ...activities, [to]: activity } : activities })
+  layout(state.panes.map((pane) => (pane.kind === 'chat' && pane.conv === from ? { ...pane, conv: to } : pane)), state.focus)
+}
+
 export const setDraft = (id: string, draft: string): void => patchConv(id, { draft })
 
 /** Attaches `images` to the message being written in the chat `id`. */
@@ -347,7 +369,7 @@ export async function send(id: string, { text, images }: Prompt): Promise<void> 
   try {
     await api.send({ sessionId: id, agent: c.agent, cwd: c.cwd, text, images, command, uuid, isNew: c.isNew, mode: c.mode, model: c.model })
   } catch (e) {
-    patchConv(id, (c) => ({ running: false, error: errorText(e), msgs: c.msgs.filter((m) => m.uuid !== uuid), draft: c.draft || text, images: [...images, ...c.images] }))
+    patchConv(newIds.get(id) ?? id, (c) => ({ running: false, error: errorText(e), msgs: c.msgs.filter((m) => m.uuid !== uuid), draft: c.draft || text, images: [...images, ...c.images] }))
   }
 }
 
@@ -399,6 +421,9 @@ function onEvent(e: AppEvent): void {
       return
     case 'sessions-changed':
       void attempt(refresh)
+      return
+    case 'chat-id':
+      changeId(e.from, e.to)
       return
     case 'message':
       if (e.message.role === 'user') filesChanged() // a tool finished
@@ -485,7 +510,8 @@ export function init(): void {
   api.onEvent(onEvent)
   window.addEventListener('focus', filesChanged)
   rowsLoaded = attempt(async () => {
-    set({ agents: await api.agents() })
+    const [agents, settings] = await Promise.all([api.agents(), api.settings()])
+    set({ agents, chosenAgent: settings.newChatAgent })
     state.agents.forEach(loadCapabilities)
     await refresh()
   })

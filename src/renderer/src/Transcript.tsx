@@ -5,7 +5,7 @@ import { openFile } from './editor/tabs'
 import { toolSummary } from '../../shared/tools'
 import type { Block, SessionRow } from '../../shared/types'
 import { ImageRow } from './ImageRow'
-import { api, attempt, fork, open, startNew } from './store'
+import { agentOf, api, attempt, fork, open, startNew } from './store'
 import { blocks, lastSaved, readUserText, type Turn } from './turns'
 
 const plugins = [remarkGfm]
@@ -101,7 +101,7 @@ export const TurnView = memo(
     const editAsFork = (beside: boolean): Promise<void> => {
       const point = previous && lastSaved(previous)
       if (point) return fork(convId, point, turn.prompt, beside, turn.images)
-      startNew(cwd, turn.prompt, beside, turn.images) // nothing before the first prompt to fork from
+      startNew(cwd, turn.prompt, beside, turn.images, agentOf(convId).id) // nothing before the first prompt to fork from
       return Promise.resolve()
     }
 

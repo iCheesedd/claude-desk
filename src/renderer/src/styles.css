@@ -108,6 +108,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .usage { width: min(820px, 92vw); max-height: 80vh; margin: auto; padding: 14px 18px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 40px rgb(0 0 0 / 0.3); }
 .settings { width: min(380px, 92vw); }
 .settings fieldset { margin: 0; padding: 0; border: 0; }
+.settings fieldset + fieldset { flex: none; margin-top: 14px; }
 .settings legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
 .settings label { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; }
 .settings fieldset { min-height: 0; overflow-y: auto; }

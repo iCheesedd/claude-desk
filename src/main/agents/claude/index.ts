@@ -49,7 +49,8 @@ export function createClaude(emit: (event: AppEvent) => void): Agent {
         { value: 'acceptEdits', label: 'Accept edits' },
         { value: 'plan', label: 'Plan only' },
         { value: 'auto', label: 'Auto' }
-      ]
+      ],
+      canMoveChats: true
     },
 
     listChats: () => sessionRows(runner.owns),

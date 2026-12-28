@@ -7,7 +7,7 @@ import { below, Menu, type MenuItem, type MenuPoint } from './Menu'
 import { isInRoot } from './root'
 import { RootButton } from './RootButton'
 import { SettingsWindow } from './Settings'
-import { agentInfo, api, attempt, closePane, currentFolder, getState, open, openTerminal, setShowHidden, showPalette, startNew, startNewInFolder, toggleActivity, useStore } from './store'
+import { agentInfo, agentOf, api, attempt, closePane, currentFolder, getState, open, openTerminal, setShowHidden, showPalette, startNew, startNewInFolder, toggleActivity, useStore } from './store'
 import { shapeOf, showKind, startNaming, type Shape } from './tree'
 import { TreeBar } from './TreeBar'
 import { UsageTotal } from './Usage'
@@ -70,7 +70,7 @@ export function Sidebar(): React.JSX.Element {
       else if (e.key === 'k') searchRef.current?.focus()
       else if (e.key === 'n') void attempt(startNewInFolder)
       else if (e.key === 'j') toggleActivity()
-      else if (e.key === '\\' && cwd) startNew(cwd, '', true)
+      else if (e.key === '\\' && cwd) startNew(cwd, '', true, [], latest.current.current ? agentOf(latest.current.current).id : undefined)
       else return
       e.preventDefault()
     }
@@ -100,7 +100,7 @@ export function Sidebar(): React.JSX.Element {
       startNaming(dir, kind, whole)
     }
     const adding = (dir: string): MenuItem[] => [
-      { label: 'New chat', run: () => startNew(dir) },
+      ...getState().agents.map(({ id, name }, _, all) => ({ label: all.length > 1 ? `New ${name} chat` : 'New chat', run: () => startNew(dir, '', false, [], id) })),
       { label: 'New file', run: () => name(dir, 'file') },
       { label: 'New folder', run: () => name(dir, 'folder') }
     ]
@@ -161,17 +161,25 @@ export function Sidebar(): React.JSX.Element {
 
 function Item({ node, indent, forkDepth }: { node: Node; indent: number; forkDepth: number }): React.JSX.Element {
   const { row, children } = node
-  const { convs, current, panes } = useStore()
+  const { agents, convs, current, panes } = useStore()
   const [menuAt, setMenuAt] = useState<MenuPoint | null>(null)
   const shown = panes.some((p) => p.kind === 'chat' && p.conv === row.id)
   const conv = convs[row.id]
+  const agent = agentInfo(row.agent)
   const status = conv?.asks.length ? 'asking' : conv?.running ? 'running' : ''
+
+  /** Asks where to move this chat, and moves it there. */
+  const chooseFolder = async (): Promise<void> => {
+    const folder = await api.pickFolder(getState().root ?? undefined)
+    if (folder) await moveChatAndShow(row.id, folder)
+  }
+
   return (
     <li>
       <div
         className={`row ${row.id === current ? 'current' : shown ? 'shown' : ''} ${row.archived ? 'archived' : ''}`}
         style={{ paddingLeft: indent + Math.min(forkDepth, 6) * 14 }}
-        {...draggableChat(row)}
+        {...(agent.canMoveChats ? draggableChat(row) : {})}
         onContextMenu={(event) => {
           event.preventDefault()
           setMenuAt({ x: event.clientX, y: event.clientY })
@@ -181,7 +189,8 @@ function Item({ node, indent, forkDepth }: { node: Node; indent: number; forkDep
           {forkDepth > 0 && <span className="fork-mark" aria-label="Fork">⑂</span>}
           <span className="row-title">{row.title}</span>
           {status && <span className={`dot ${status}`} title={status === 'asking' ? 'Waiting for your answer' : 'Working'} />}
-          {row.openElsewhere && <span className="badge" title={`Open in another ${agentInfo(row.agent).program}`}>open</span>}
+          {agent !== agents[0] && <span className="badge">{agent.name}</span>}
+          {row.openElsewhere && <span className="badge" title={`Open in another ${agent.program}`}>open</span>}
           <time>{ago(row.lastModified)}</time>
         </button>
         <button className="row-action" title="Open beside (Ctrl+click)" aria-label="Open beside" onClick={() => void attempt(() => open(row.id, true))}>◫</button>
@@ -201,13 +210,7 @@ function Item({ node, indent, forkDepth }: { node: Node; indent: number; forkDep
           items={[
             { label: 'Open', run: () => open(row.id) },
             { label: 'Open beside', keys: 'Ctrl+click', run: () => open(row.id, true) },
-            {
-              label: 'Move to another folder…',
-              run: async () => {
-                const folder = await api.pickFolder(getState().root ?? undefined)
-                if (folder) await moveChatAndShow(row.id, folder)
-              }
-            },
+            ...(agent.canMoveChats ? [{ label: 'Move to another folder…', run: chooseFolder }] : []),
             { label: row.archived ? 'Unarchive' : 'Archive', run: () => api.archive(row.id, !row.archived) }
           ]}
         />

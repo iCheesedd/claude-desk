@@ -1,5 +1,5 @@
-import type { Api, SessionRow } from '../../shared/types'
-import type { Agent } from './agent'
+import type { Api, AppEvent, SessionRow } from '../../shared/types'
+import type { Agent, CreateAgent } from './agent'
 
 /** The parts of the window's API that belong to a chat's agent. */
 type AgentApi = Pick<
@@ -12,8 +12,23 @@ type AgentApi = Pick<
 export class Agents {
   private byChat = new Map<string, Agent>()
 
-  /** - `all`: the agents to offer. New chats use the first unless they say otherwise. */
-  constructor(readonly all: Agent[]) {}
+  /** The agents to offer. New chats use the first unless the user chooses another. */
+  readonly all: Agent[]
+
+  /**
+   * - `emit`: tells the window what happens in the chats
+   * - `create`: makes each agent to offer
+   */
+  constructor(emit: (event: AppEvent) => void, create: CreateAgent[]) {
+    this.all = create.map((createAgent) => {
+      const agent: Agent = createAgent((event) => {
+        if (event.kind === 'chat-id') this.byChat.set(event.to, agent)
+        emit(event)
+      })
+
+      return agent
+    })
+  }
 
   /** Returns the agent called `id`. */
   private named(id: string): Agent {

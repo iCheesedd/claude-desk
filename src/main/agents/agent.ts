@@ -1,4 +1,4 @@
-import type { AgentInfo, Capabilities, ChatRow, Msg, PermissionReply, SendRequest } from '../../shared/types'
+import type { AgentInfo, AppEvent, Capabilities, ChatRow, Msg, PermissionReply, SendRequest } from '../../shared/types'
 import type { ProcessOwner } from '../processes'
 
 /**
@@ -7,6 +7,9 @@ import type { ProcessOwner } from '../processes'
  * An agent translates between its own program and the common types in `shared/types.ts`. It reports what happens in its
  * chats as `AppEvent`s, through the function it is given when it's created. Chats are known by an id that no other
  * agent uses, such as a random UUID.
+ *
+ * The window makes the id of a new chat. An agent that makes its own reports it with a `chat-id` event, before anything
+ * else about that chat.
  */
 export interface Agent extends ProcessOwner {
   info: AgentInfo
@@ -20,7 +23,7 @@ export interface Agent extends ProcessOwner {
   fork(chat: string, upTo?: string): Promise<string>
   rename(chat: string, title: string): Promise<void>
   archive(chat: string, archived: boolean): Promise<void>
-  /** Moves a chat to `folder`, and returns the folder it now runs in, with links resolved. */
+  /** Moves a chat to `folder`, and returns the folder it now runs in, with links resolved. Not offered without `info.canMoveChats`. */
   moveChat(chat: string, folder: string): Promise<string>
   /** Returns the command that continues a chat in a terminal, when run in the chat's folder. */
   resumeCommand(chat: string): string
@@ -47,3 +50,6 @@ export interface Agent extends ProcessOwner {
   /** Ends everything the agent is running, because the app quits. */
   close(): Promise<void>
 }
+
+/** Makes an agent. It calls `emit` with what happens in its chats. */
+export type CreateAgent = (emit: (event: AppEvent) => void) => Agent

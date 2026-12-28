@@ -25,6 +25,8 @@ export interface Settings {
   colours?: Colours
   /** The colours the custom style started from, and goes back to when it is reset. */
   startedFrom?: 'light' | 'dark'
+  /** The id of the agent that new chats use. Without it, or if that agent isn't there, it's the first. */
+  newChatAgent?: string
 }
 
 export const NORMAL_SETTINGS: Settings = { style: 'system' }

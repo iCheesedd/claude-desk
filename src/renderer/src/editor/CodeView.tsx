@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { EditorTab } from '../store'
+import { getState, type EditorTab } from '../store'
 import type { Doc } from './documents'
 import { editorOptions, monaco } from './monaco'
 import { quoteInChat } from './tabs'
@@ -8,9 +8,11 @@ export type Cursor = { line: number; column: number }
 
 /** Things you can do in any of our editors, from the right-click menu or keyboard. */
 export function addActions(editor: monaco.editor.ICodeEditor & { addAction: monaco.editor.IStandaloneCodeEditor['addAction'] }): void {
+  const { agents } = getState()
+
   editor.addAction({
     id: 'desk.ask',
-    label: 'Ask Claude About This',
+    label: agents.length > 1 ? 'Ask About This' : `Ask ${agents[0].name} About This`,
     keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyL],
     contextMenuGroupId: 'navigation',
     contextMenuOrder: 0,

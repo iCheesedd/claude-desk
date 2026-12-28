@@ -29,7 +29,8 @@ export function readSettings(): Settings {
   return {
     style: style === 'custom' && !colours ? NORMAL_SETTINGS.style : style,
     colours,
-    startedFrom: saved?.startedFrom === 'light' || saved?.startedFrom === 'dark' ? saved.startedFrom : undefined
+    startedFrom: saved?.startedFrom === 'light' || saved?.startedFrom === 'dark' ? saved.startedFrom : undefined,
+    newChatAgent: typeof saved?.newChatAgent === 'string' ? saved.newChatAgent : undefined
   }
 }
 

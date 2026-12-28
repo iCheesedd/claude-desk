@@ -12,7 +12,7 @@ import { branchesByTurn, buildTurns, lastSaved } from './turns'
 const quote = (s: string): string => `'${s.replaceAll("'", `'\\''`)}'`
 
 function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: SessionRow; rows: SessionRow[]; forkPoint?: string; pane: string }): React.JSX.Element {
-  const { showActivity } = useStore()
+  const { agents, showActivity } = useStore()
   const [menuAt, setMenuAt] = useState<MenuPoint | null>(null)
   const [name, setName] = useState<string | null>(null)
   const parent = rows.find((r) => r.id === row?.forkedFrom?.sessionId)
@@ -42,6 +42,7 @@ function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: Sessio
           />
         )}
         <div className="muted small">
+          {agents.length > 1 && <>{agentInfo(conv.agent).name} · </>}
           {row && totalOf(row.usage) > 0 && <><Tokens usage={row.usage} /> · </>}
           {conv.cwd}
           {parent && <> · ⑂ forked from <button className="link" onClick={() => void attempt(() => open(parent.id))}>{parent.title}</button></>}
@@ -55,7 +56,7 @@ function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: Sessio
           at={menuAt}
           close={() => setMenuAt(null)}
           items={[
-            { label: 'New conversation beside', keys: 'Ctrl+\\', run: () => startNew(conv.cwd, '', true) },
+            { label: 'New conversation beside', keys: 'Ctrl+\\', run: () => startNew(conv.cwd, '', true, [], conv.agent) },
             { label: 'Terminal beside', keys: 'Ctrl+`', run: () => openTerminal(conv.cwd) },
             { label: 'Fork beside', disabled: !row || !forkPoint, run: () => fork(conv.id, forkPoint, '', true) },
             { label: 'Fork here', disabled: !row || !forkPoint, run: () => fork(conv.id, forkPoint) },

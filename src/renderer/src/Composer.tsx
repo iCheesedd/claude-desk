@@ -8,6 +8,7 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
   const { caps: allCaps, activity, showActivity, composeTick } = useStore()
   const agent = agentInfo(conv.agent)
   const caps = allCaps[agent.id] ?? { models: [], commands: [] }
+  const hasCommands = allCaps[agent.id]?.commands.length !== 0 // expected until the agent has answered
   const background = activity[conv.id]?.tasks.filter((t) => t.background && t.status === 'running').length ?? 0
   const ref = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -48,7 +49,7 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
     if (shell && conv.images.length) return toast("A command can't take images. Remove them, or the ! at the start.")
     if (text === '/clear') {
       setDraft(conv.id, '')
-      return startNew(conv.cwd)
+      return startNew(conv.cwd, '', false, [], conv.agent)
     }
 
     clearDraft(conv.id)
@@ -94,7 +95,7 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
         rows={1}
         value={conv.draft}
         aria-label={`Message ${agent.name}`}
-        placeholder={conv.running ? 'Queue a follow-up' : `Message ${agent.name}, or / for commands`}
+        placeholder={conv.running ? 'Queue a follow-up' : `Message ${agent.name}${hasCommands ? ', or / for commands' : ''}`}
         onChange={(e) => setDraft(conv.id, e.target.value)}
         onPaste={(event) => {
           const files = pastedImages(event.clipboardData)

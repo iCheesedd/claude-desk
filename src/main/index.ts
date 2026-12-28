@@ -5,6 +5,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell } from 'ele
 import type { Api, AppEvent, Proc } from '../shared/types'
 import { Agents } from './agents'
 import { createClaude } from './agents/claude'
+import { createCodex, isCodexInstalled } from './agents/codex'
 import { createEditor } from './editor'
 import { keepLauncherIconInStyle } from './launcher'
 import { processesFor } from './processes'
@@ -19,7 +20,7 @@ let win: BrowserWindow | null = null
 const emit = (e: AppEvent): void => {
   if (win && !win.isDestroyed()) win.webContents.send('event', e)
 }
-const agents = new Agents([createClaude(emit)])
+const agents = new Agents(emit, [createClaude, ...(isCodexInstalled() ? [createCodex] : [])])
 const terminals = new Terminals(emit)
 const editor = createEditor(emit, () => win!)
 

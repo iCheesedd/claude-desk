@@ -13,6 +13,8 @@ export interface AgentInfo {
   program: string
   /** How much it may do without asking. New chats start with the first. */
   modes: { value: string; label: string }[]
+  /** Whether its chats can be moved to another folder. */
+  canMoveChats: boolean
 }
 
 export interface ForkOrigin {
@@ -158,6 +160,8 @@ export type AppEvent =
   | { kind: 'term-data'; id: string; data: string }
   | { kind: 'term-exit'; id: string }
   | { kind: 'sessions-changed' }
+  /** The new chat `from` has got an id from its agent, which is used from now on. */
+  | { kind: 'chat-id'; from: string; to: string }
   | { kind: 'message'; sessionId: string; message: Msg; supersedes?: string[] }
   | { kind: 'delta'; sessionId: string; text: string }
   /** Everything a running command has printed so far (the end of it, if long). */
