@@ -1,6 +1,6 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
-import { toolSummary } from '../shared/tools'
-import type { Activity, Block, Task } from '../shared/types'
+import { toolSummary } from '../../../shared/tools'
+import type { Activity, Block, Task } from '../../../shared/types'
 
 const KEEP_FINISHED = 15
 const KEEP_STEPS = 40

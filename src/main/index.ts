@@ -1,26 +1,17 @@
-import { watch } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell } from 'electron'
-import { archiveSession, forkSession, renameSession, unarchiveSession } from '@anthropic-ai/claude-agent-sdk'
 import type { Api, AppEvent, Proc } from '../shared/types'
+import { Agents } from './agents'
+import { createClaude } from './agents/claude'
 import { createEditor } from './editor'
 import { keepLauncherIconInStyle } from './launcher'
-import { loadCapabilities, Runner } from './runner'
-import { ownClaudes, processesFor } from './processes'
-import { openSessions, projectsDir, sessionRows, transcript } from './sessions'
+import { processesFor } from './processes'
 import { applySettings, firstWindowColour, readSettings, saveSettings } from './settings'
 import { Terminals } from './terminals'
 
-// When started from inside a Claude Code session, don't let our sessions think they're its children.
-for (const k of Object.keys(process.env)) {
-  if (/^(CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|AI_AGENT|CLAUDE_CODE_(CHILD_.*|SESSION_.*|MESSAGING_.*|STARTER_.*|ENTRYPOINT|EXECPATH))$/.test(k)) {
-    delete process.env[k]
-  }
-}
-
-// Apps started from the desktop can miss this folder, where Claude Code and Node are installed.
+// Apps started from the desktop can miss this folder, where agents and Node are installed.
 const localBin = path.join(homedir(), '.local/bin')
 if (!process.env.PATH?.split(':').includes(localBin)) process.env.PATH = `${localBin}:${process.env.PATH ?? '/usr/bin:/bin'}`
 
@@ -28,25 +19,19 @@ let win: BrowserWindow | null = null
 const emit = (e: AppEvent): void => {
   if (win && !win.isDestroyed()) win.webContents.send('event', e)
 }
-const runner = new Runner(emit)
+const agents = new Agents([createClaude(emit)])
 const terminals = new Terminals(emit)
 const editor = createEditor(emit, () => win!)
 
-const processes = async (): Promise<Record<string, Proc[]>> =>
-  processesFor(new Map([...(await openSessions()), ...(await ownClaudes(runner.liveIds()))]))
+const processes = (): Promise<Record<string, Proc[]>> => processesFor(agents.all)
 
 const api: Omit<Api, 'onEvent'> = {
   ...editor.api,
-  listSessions: () => sessionRows(runner.owns),
-  transcript,
-  fork: async (id, upTo) => (await forkSession(id, { upToMessageId: upTo })).sessionId,
-  rename: (id, title) => renameSession(id, title),
-  archive: (id, archived) => (archived ? archiveSession(id) : unarchiveSession(id)),
-  moveChat: (id, folder) => runner.move(id, folder),
+  ...agents.api,
   pickFolder: async (startIn) => {
     const { filePaths } = await dialog.showOpenDialog(win!, { defaultPath: startIn, properties: ['openDirectory', 'createDirectory'] })
 
-    // Claude Code saves chats under the real path, so a link has to be followed to find them.
+    // Agents save chats under the real path, so a link has to be followed to find them.
     return filePaths[0] ? realpath(filePaths[0]) : null
   },
   isFolder: (dir) => stat(dir).then((info) => info.isDirectory(), () => false),
@@ -54,18 +39,10 @@ const api: Omit<Api, 'onEvent'> = {
     const error = await shell.openPath(dir)
     if (error) throw new Error(error)
   },
-  capabilities: () => loadCapabilities(homedir()),
-  send: (req) => runner.send(req),
-  interrupt: (id) => runner.interrupt(id),
-  setMode: (id, mode) => runner.setMode(id, mode),
-  setModel: (id, model) => runner.setModel(id, model),
-  reply: async (requestId, r) => runner.reply(requestId, r),
   settings: async () => readSettings(),
   saveSettings: async (settings) => saveSettings(settings),
   copy: async (text) => clipboard.writeText(text),
   clipboard: async () => clipboard.readText(),
-  stopTask: (id, taskId) => runner.stopTask(id, taskId),
-  taskOutput: (id, taskId) => runner.taskOutput(id, taskId),
   processes,
   endProcess: async (id, pid) => {
     // Look again first: the number may have been reused by something unrelated.
@@ -118,11 +95,7 @@ function watchSessions(): void {
       emit({ kind: 'sessions-changed' })
     }, 700)
   }
-  try {
-    watch(projectsDir, { recursive: true }, changed).on('error', () => {})
-  } catch {
-    // no conversations yet; the interval below picks them up
-  }
+  agents.watchChats(changed)
   setInterval(changed, 15_000) // also notices terminals opening and closing
 }
 
@@ -150,9 +123,10 @@ function createWindow(): void {
   })
   win.on('close', (e) => {
     const unsaved = editor.unsaved()
+    const busy = agents.busy()
     const reasons = [
       unsaved.length > 0 && `Unsaved changes will be lost: ${unsaved.join(', ')}.`,
-      runner.anyRunning() && 'Claude is still working. Its reply and background tasks will stop. The conversation so far is saved, and you can resume it later.',
+      busy.length > 0 && `${busy.join(' and ')} ${busy.length === 1 ? 'is' : 'are'} still working. Its reply and background tasks will stop. The conversation so far is saved, and you can resume it later.`,
       terminals.anyBusy() && 'A terminal is still running something, which will end.'
     ].filter((r) => r !== false)
     if (!reasons.length) return
@@ -199,23 +173,10 @@ if (!app.requestSingleInstanceLock()) {
   app.on('will-quit', (e) => {
     if (cleanedUp) return
     e.preventDefault()
-    void (async () => {
-      // Closing Claude Code leaves its background commands running, so end those too.
-      // Anything it deliberately detached is left alone.
-      const own = await ownClaudes(runner.liveIds())
-      const procs = await processesFor(own).catch((): Record<string, Proc[]> => ({}))
-      runner.closeAll()
-      terminals.closeAll()
-      editor.close()
-      for (const p of Object.values(procs).flat()) {
-        if (p.main || p.detached) continue
-        try {
-          process.kill(p.pid, 'SIGTERM')
-        } catch {
-          // already gone
-        }
-      }
-    })().finally(() => {
+    const agentsClosed = agents.close()
+    terminals.closeAll()
+    editor.close()
+    void agentsClosed.finally(() => {
       cleanedUp = true
       app.quit()
     })

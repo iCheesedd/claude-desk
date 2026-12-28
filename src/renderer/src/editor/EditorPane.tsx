@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { Divider } from '../Divider'
 import { NORMAL_WIDTHS, setWidths, SMALLEST, useWidths } from '../panels'
-import { api, attempt, useStore, type EditorTab, type Pane, type TabView } from '../store'
+import { agentOf, api, attempt, useStore, type EditorTab, type Pane, type TabView } from '../store'
 import { CodeView, type Cursor } from './CodeView'
 import { DiffView } from './DiffView'
 import { getDoc, keepMine, openDoc, save, takeDisk, useDocuments, type Doc } from './documents'
@@ -175,7 +175,7 @@ function EditTab({ tab }: { tab: EditorTab }): React.JSX.Element {
         {typeof change === 'object' ? <DiffView before={change.before} after={change.after} language={language} /> : <p className="muted pad editor-message">{change ?? 'Opening…'}</p>}
       </div>
       <footer className="status">
-        <span className="path" title={tab.path}>What Claude changed in this edit to {tab.path}</span>
+        <span className="path" title={tab.path}>What {agentOf(tab.edit!.session).name} changed in this edit to {tab.path}</span>
         <button onClick={() => openFile(tab.path)}>Open file</button>
       </footer>
     </>

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { baseName, closeTabs, dirName } from './editor/tabs'
 import { isInRoot } from './root'
 import { formatShell, parseShell } from '../../shared/shell'
-import type { Activity, Api, AppEvent, Capabilities, ImageBlock, Mode, Msg, PermissionAsk, SessionRow } from '../../shared/types'
+import type { Activity, AgentInfo, Api, AppEvent, Capabilities, ImageBlock, Msg, PermissionAsk, SessionRow } from '../../shared/types'
 
 declare global {
   interface Window {
@@ -19,6 +19,8 @@ export interface Prompt {
 
 export interface Conv {
   id: string
+  /** The id of the agent it belongs to. */
+  agent: string
   cwd: string
   msgs: Msg[]
   loaded: boolean
@@ -84,13 +86,15 @@ interface State {
   filesTick: number
   /** Goes up to put the cursor in the current chat's message box. */
   composeTick: number
-  caps: Capabilities
+  agents: AgentInfo[]
+  /** By agent. Missing until the agent has answered. */
+  caps: Record<string, Capabilities>
   toast?: string
 }
 
 let state: State = {
   rows: [], convs: {}, panes: [], focus: null, chatPane: null, current: null,
-  activity: {}, showActivity: localStorage.getItem('activity') === 'yes', showHidden: localStorage.getItem('hidden') === 'yes', filesTick: 0, composeTick: 0, caps: { models: [], commands: [] }
+  activity: {}, showActivity: localStorage.getItem('activity') === 'yes', showHidden: localStorage.getItem('hidden') === 'yes', filesTick: 0, composeTick: 0, agents: [], caps: {}
 }
 const listeners = new Set<() => void>()
 const set = (patch: Partial<State>): void => {
@@ -107,10 +111,19 @@ const patchConv = (id: string, patch: Partial<Conv> | ((c: Conv) => Partial<Conv
   set({ convs: { ...state.convs, [id]: { ...c, ...(typeof patch === 'function' ? patch(c) : patch) } } })
 }
 
-const newConv = (id: string, cwd: string, extra: Partial<Conv> = {}): Conv => ({
-  id, cwd, msgs: [], loaded: false, isNew: false, running: false, driven: false, streaming: '', asks: [], queue: [], draft: '', images: [],
-  mode: localStorage.getItem('mode') ?? 'default',
-  model: localStorage.getItem('model') ?? '',
+/** Returns who the agent `id` is. */
+export const agentInfo = (id?: string): AgentInfo => state.agents.find((agent) => agent.id === id) ?? state.agents[0]
+
+/** Returns the agent of the conversation `id`. */
+export const agentOf = (id: string): AgentInfo => agentInfo(state.convs[id]?.agent ?? state.rows.find((row) => row.id === id)?.agent)
+
+/** Where the last choice of `setting` is saved. Agents have different modes and models; the first keeps the plain name. */
+const choiceKey = (setting: 'mode' | 'model', agent: string): string => (agent === state.agents[0].id ? setting : `${setting}:${agent}`)
+
+const newConv = (id: string, agent: string, cwd: string, extra: Partial<Conv> = {}): Conv => ({
+  id, agent, cwd, msgs: [], loaded: false, isNew: false, running: false, driven: false, streaming: '', asks: [], queue: [], draft: '', images: [],
+  mode: localStorage.getItem(choiceKey('mode', agent)) ?? agentInfo(agent).modes[0].value,
+  model: localStorage.getItem(choiceKey('model', agent)) ?? '',
   ...extra
 })
 
@@ -265,7 +278,7 @@ export async function open(id: string, beside = false, extra: Partial<Conv> = {}
   if (!state.convs[id]) {
     const row = state.rows.find((r) => r.id === id)
     if (!row) return
-    set({ convs: { ...state.convs, [id]: newConv(id, row.cwd, extra) } })
+    set({ convs: { ...state.convs, [id]: newConv(id, row.agent, row.cwd, extra) } })
   }
   show(id, beside)
   if (!state.convs[id].driven && !state.convs[id].isNew) await load(id)
@@ -273,7 +286,8 @@ export async function open(id: string, beside = false, extra: Partial<Conv> = {}
 
 export function startNew(cwd: string, draft = '', beside = false, images: ImageBlock[] = []): void {
   const id = crypto.randomUUID()
-  set({ convs: { ...state.convs, [id]: newConv(id, cwd, { isNew: true, loaded: true, draft, images }) } })
+  const agent = agentOf(state.current ?? '').id // the one in use, or the first
+  set({ convs: { ...state.convs, [id]: newConv(id, agent, cwd, { isNew: true, loaded: true, draft, images }) } })
   show(id, beside)
 }
 
@@ -302,7 +316,7 @@ export async function moveChat(id: string, folder: string): Promise<string | und
   const movedTo = await api.moveChat(id, folder)
   patchConv(id, { cwd: movedTo })
   await refresh()
-  toast(`Moved to ${baseName(movedTo)}. Claude now uses that folder’s settings.`)
+  toast(`Moved to ${baseName(movedTo)}. ${agentOf(id).name} now uses that folder’s settings.`)
 
   return movedTo
 }
@@ -331,7 +345,7 @@ export async function send(id: string, { text, images }: Prompt): Promise<void> 
   const content = images.length ? [...images, { type: 'text', text: shown }] : shown
   patchConv(id, { msgs: [...c.msgs, { uuid, role: 'user', content }], running: true, driven: true, error: undefined })
   try {
-    await api.send({ sessionId: id, cwd: c.cwd, text, images, command, uuid, isNew: c.isNew, mode: c.mode as Mode, model: c.model })
+    await api.send({ sessionId: id, agent: c.agent, cwd: c.cwd, text, images, command, uuid, isNew: c.isNew, mode: c.mode, model: c.model })
   } catch (e) {
     patchConv(id, (c) => ({ running: false, error: errorText(e), msgs: c.msgs.filter((m) => m.uuid !== uuid), draft: c.draft || text, images: [...images, ...c.images] }))
   }
@@ -352,8 +366,8 @@ export function unqueue(id: string, index: number): void {
   patchConv(id, (c) => ({ queue: c.queue.filter((_, i) => i !== index) }))
 }
 
-export function setMode(id: string, mode: Mode): void {
-  localStorage.setItem('mode', mode)
+export function setMode(id: string, mode: string): void {
+  localStorage.setItem(choiceKey('mode', agentOf(id).id), mode)
   const before = state.convs[id]?.mode
   patchConv(id, { mode })
   void attempt(async () => {
@@ -367,7 +381,7 @@ export function setMode(id: string, mode: Mode): void {
 }
 
 export function setModel(id: string, model: string): void {
-  localStorage.setItem('model', model)
+  localStorage.setItem(choiceKey('model', agentOf(id).id), model)
   patchConv(id, { model })
   void attempt(() => api.setModel(id, model))
 }
@@ -456,15 +470,23 @@ export async function openRoot(root: Root): Promise<void> {
   if (latest) await open(latest.id)
 }
 
+/** Asks `agent` for its models and commands. Chats can be used in the meantime. */
+function loadCapabilities(agent: AgentInfo): void {
+  api.capabilities(agent.id).then(
+    (caps) => set({ caps: { ...state.caps, [agent.id]: caps } }),
+    (error) => toast(`${agent.program} could not start: ${errorText(error)}`)
+  )
+}
+
 /** Ends when the list of chats is there for the first time. Reading many chats can take a moment. */
 let rowsLoaded: Promise<void> = Promise.resolve()
 
 export function init(): void {
   api.onEvent(onEvent)
   window.addEventListener('focus', filesChanged)
-  rowsLoaded = attempt(refresh)
-  api.capabilities().then(
-    (caps) => set({ caps }),
-    (e) => toast(`Claude Code could not start: ${errorText(e)}`)
-  )
+  rowsLoaded = attempt(async () => {
+    set({ agents: await api.agents() })
+    state.agents.forEach(loadCapabilities)
+    await refresh()
+  })
 }

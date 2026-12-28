@@ -1,9 +1,19 @@
 import type { EditorApi, EditorEvent } from './editor'
 import type { Settings } from './settings'
 import type { Usage } from './usage'
-import type { ModelInfo, PermissionMode, PermissionUpdate, SlashCommand } from '@anthropic-ai/claude-agent-sdk'
 
-export type Mode = Exclude<PermissionMode, 'bypassPermissions' | 'dontAsk'>
+// What the window and the agents have in common. An agent translates its own format into this one.
+
+/** Who an agent is, for the window. */
+export interface AgentInfo {
+  id: string
+  /** What to call it in a sentence, such as "Claude". */
+  name: string
+  /** The program that runs its chats, such as "Claude Code". */
+  program: string
+  /** How much it may do without asking. New chats start with the first. */
+  modes: { value: string; label: string }[]
+}
 
 export interface ForkOrigin {
   sessionId: string
@@ -13,7 +23,8 @@ export interface ForkOrigin {
   ownMessageUuid: string
 }
 
-export interface SessionRow {
+/** A saved chat, as its agent lists it. */
+export interface ChatRow {
   id: string
   title: string
   cwd: string
@@ -21,11 +32,16 @@ export interface SessionRow {
   archived: boolean
   usage: Usage
   forkedFrom?: ForkOrigin
-  /** Pid of another Claude Code process that has this conversation open. */
+  /** Process id of another program of the agent that has this conversation open. */
   openElsewhere?: number
 }
 
-/** The kinds of image Claude can read. */
+export interface SessionRow extends ChatRow {
+  /** The id of the agent it belongs to. */
+  agent: string
+}
+
+/** The kinds of image that can be sent. */
 export type ImageType = 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'
 
 export interface ImageBlock {
@@ -33,6 +49,11 @@ export interface ImageBlock {
   source: { type: 'base64'; media_type: ImageType; data: string }
 }
 
+/**
+ * A part of a message: `text`, `thinking`, `image`, `tool_use` or `tool_result`.
+ *
+ * A `tool_use` named `Edit` or `Write` offers to show the change, which `editDetails` then has to know.
+ */
 export interface Block {
   type: string
   source?: ImageBlock['source']
@@ -55,14 +76,16 @@ export interface Msg {
 export interface PermissionAsk {
   requestId: string
   sessionId: string
+  /** Permission for a tool, approval of the plan in `input.plan`, or answers to `input.questions`. */
+  kind: 'tool' | 'plan' | 'questions'
   toolName: string
   input: Record<string, unknown>
   title?: string
   description?: string
   reason?: string
   defaultToNo?: boolean
-  /** Empty when a lasting "always allow" must not be offered. */
-  suggestions: PermissionUpdate[]
+  /** What "always allow" would do, in words. Empty when it must not be offered. */
+  always: string[]
 }
 
 export type PermissionReply =
@@ -71,20 +94,22 @@ export type PermissionReply =
 
 export interface SendRequest {
   sessionId: string
+  /** The id of the agent to use, for a new conversation. */
+  agent: string
   cwd: string
   text: string
   images: ImageBlock[]
   uuid: string
   isNew: boolean
-  /** Run this in the user's shell and save the result, instead of prompting Claude. */
+  /** Run this in the user's shell and save the result, instead of prompting the agent. */
   command?: string
-  mode: Mode
+  mode: string
   model: string
 }
 
 export interface Capabilities {
-  models: ModelInfo[]
-  commands: SlashCommand[]
+  models: { value: string; displayName: string }[]
+  commands: { name: string; description: string }[]
 }
 
 export interface Task {
@@ -105,7 +130,7 @@ export interface Task {
 }
 
 export interface Activity {
-  /** What Claude is doing when it isn't using a tool. */
+  /** What the agent is doing when it isn't using a tool. */
   doing?: string
   steps: { id: string; name: string; summary: string; startedAt: number }[]
   tasks: Task[]
@@ -118,9 +143,9 @@ export interface Proc {
   pid: number
   parent: number
   command: string
-  /** The conversation's own Claude Code process. */
+  /** The agent's own process for the conversation. */
   main: boolean
-  /** Still running, but no longer under that process: Claude left it running on its own. */
+  /** Still running, but no longer under that process: the agent left it running on its own. */
   detached: boolean
   startedAt: number
   cpu: number
@@ -144,6 +169,8 @@ export type AppEvent =
   | { kind: 'ask-closed'; sessionId: string; requestId: string }
 
 export interface Api extends EditorApi {
+  /** The agents to choose from. */
+  agents(): Promise<AgentInfo[]>
   listSessions(): Promise<SessionRow[]>
   transcript(sessionId: string): Promise<Msg[]>
   fork(sessionId: string, upTo?: string): Promise<string>
@@ -155,12 +182,16 @@ export interface Api extends EditorApi {
   pickFolder(startIn?: string): Promise<string | null>
   isFolder(dir: string): Promise<boolean>
   showFolder(dir: string): Promise<void>
-  capabilities(): Promise<Capabilities>
+  /** The command that continues a conversation in a terminal, when run in its folder. */
+  resumeCommand(sessionId: string): Promise<string>
+  /** A file before and after one edit the agent made. */
+  editDetails(sessionId: string, toolUseId: string): Promise<{ before: string; after: string }>
+  capabilities(agent: string): Promise<Capabilities>
   send(req: SendRequest): Promise<void>
   interrupt(sessionId: string): Promise<void>
-  setMode(sessionId: string, mode: Mode): Promise<void>
+  setMode(sessionId: string, mode: string): Promise<void>
   setModel(sessionId: string, model: string): Promise<void>
-  reply(requestId: string, reply: PermissionReply): Promise<void>
+  reply(sessionId: string, requestId: string, reply: PermissionReply): Promise<void>
   settings(): Promise<Settings>
   saveSettings(settings: Settings): Promise<void>
   copy(text: string): Promise<void>

@@ -113,18 +113,34 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
 
 ## Layout
 
+- `src/main/agents/agent.ts`: what the app needs from an AI agent
+- `src/main/agents/index.ts`: joins the agents, and passes requests to the one a conversation belongs to
+- `src/main/agents/claude/`: everything specific to Claude
+  - `runner.ts`: runs live conversations through the SDK
+  - `sessions.ts`, `usage.ts`: read saved conversations, where forks came from, and tokens used
+  - `activity.ts`, `processes.ts`: what Claude is doing, and which processes are its own
+  - `move.ts`: moves a conversation to another folder
 - `src/main/editor/`: files, git, search and language servers
 - `src/renderer/src/editor/`: tabs, documents, the editor views and the language server client
 - `src/renderer/src/root.ts`, `StartScreen.tsx`, `RootButton.tsx`: which folder the sidebar is limited to
 - `src/renderer/src/tree.ts`, `src/renderer/src/TreeBar.tsx`: which folders are open, and what the sidebar lists
-- `src/main/usage.ts`, `src/renderer/src/Usage.tsx`: token counts
-- `src/main/activity.ts`, `src/main/processes.ts`: what Claude is doing, and the processes behind it
+- `src/renderer/src/Usage.tsx`: token counts
+- `src/main/processes.ts`: the processes behind each conversation
 - `src/main/terminals.ts`: terminal panes
-- `src/main/sessions.ts`: reads conversations and where forks came from
-- `src/main/move.ts`, `src/renderer/src/chatDrag.ts`: moving a conversation to another folder
-- `src/main/runner.ts`: runs live conversations through the SDK
+- `src/renderer/src/chatDrag.ts`: dragging a conversation to another folder
 - `src/renderer/src/store.ts`: interface state
 - `src/renderer/src/turns.ts`: groups messages into turns and finds branch points
+
+## Adding an agent
+
+Only Claude is included so far. To add another agent:
+
+1. Make a folder for it in `src/main/agents/`, with a function that returns an `Agent`. `agent.ts` explains each part.
+2. Translate its messages into the types in `src/shared/types.ts`. The window draws only those, and never imports an agent's library.
+3. Add it to the list in `src/main/index.ts`, after `createClaude`.
+
+Its conversations are then listed beside Claude's. There is no way yet to choose an agent for a new conversation: it uses the
+agent of the one you have open, or else the first in the list.
 
 ## License
 

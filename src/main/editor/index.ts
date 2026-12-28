@@ -1,7 +1,6 @@
 import path from 'node:path'
 import { dialog, shell, type BrowserWindow } from 'electron'
 import type { EditorApi, EditorEvent } from '../../shared/editor'
-import { editDetails } from '../sessions'
 import { createFile, createFolder, FileWatcher, listFolder, read, renamePath, write } from './files'
 import { gitChanges, gitHead } from './git'
 import { findFiles, searchText } from './search'
@@ -24,7 +23,6 @@ export function createEditor(emit: (e: EditorEvent) => void, window: () => Brows
     watchFiles: async (paths) => watcher.set(paths),
     gitHead,
     gitChanges,
-    editDetails,
     findFiles,
     searchText,
     askSave: async (name) => {

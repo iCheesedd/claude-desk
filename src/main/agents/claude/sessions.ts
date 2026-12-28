@@ -4,9 +4,9 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { getSessionMessages, listSessions } from '@anthropic-ai/claude-agent-sdk'
-import { readShell } from '../shared/shell'
-import { sumUsage } from '../shared/usage'
-import type { Block, ForkOrigin, Msg, SessionRow } from '../shared/types'
+import { readShell } from '../../../shared/shell'
+import { sumUsage } from '../../../shared/usage'
+import type { Block, ChatRow, ForkOrigin, Msg } from '../../../shared/types'
 import { usageByChat } from './usage'
 
 export const configDir = process.env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude')
@@ -93,7 +93,7 @@ export async function openSessions(): Promise<Map<string, number>> {
   return open
 }
 
-export async function sessionRows(isOurs: (id: string) => boolean): Promise<SessionRow[]> {
+export async function sessionRows(isOurs: (id: string) => boolean): Promise<ChatRow[]> {
   const [infos, files, open, usage] = await Promise.all([listSessions(), sessionFiles(), openSessions(), usageByChat(projectsDir)])
   return Promise.all(
     infos.map(async (s) => {

@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { sumUsage, type Usage } from '../shared/usage'
+import { sumUsage, type Usage } from '../../../shared/usage'
 
 interface Reply {
   usage: Usage

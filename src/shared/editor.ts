@@ -45,8 +45,6 @@ export interface EditorApi {
   gitHead(path: string): Promise<string | null>
   /** New and changed files under a folder. */
   gitChanges(dir: string): Promise<string[]>
-  /** Before and after of one edit Claude made. */
-  editDetails(sessionId: string, toolUseId: string): Promise<{ before: string; after: string }>
   findFiles(dir: string): Promise<string[]>
   searchText(dir: string, text: string): Promise<SearchHit[]>
   askSave(name: string): Promise<'save' | 'discard' | 'cancel'>

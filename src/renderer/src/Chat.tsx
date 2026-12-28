@@ -3,7 +3,7 @@ import type { SessionRow } from '../../shared/types'
 import { Ask } from './Ask'
 import { Composer } from './Composer'
 import { below, Menu, type MenuPoint } from './Menu'
-import { api, attempt, closePane, fork, open, openTerminal, startNew, toast, toggleActivity, useStore, type Conv } from './store'
+import { agentInfo, api, attempt, closePane, fork, open, openTerminal, startNew, toast, toggleActivity, useStore, type Conv } from './store'
 import { Tokens } from './Usage'
 import { totalOf } from '../../shared/usage'
 import { Md, TurnView } from './Transcript'
@@ -47,7 +47,7 @@ function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: Sessio
           {parent && <> · ⑂ forked from <button className="link" onClick={() => void attempt(() => open(parent.id))}>{parent.title}</button></>}
         </div>
       </div>
-      <button aria-pressed={showActivity} title="Everything Claude is doing (Ctrl+J)" onClick={toggleActivity}>Activity</button>
+      <button aria-pressed={showActivity} title={`Everything ${agentInfo(conv.agent).name} is doing (Ctrl+J)`} onClick={toggleActivity}>Activity</button>
       <button aria-haspopup="menu" aria-expanded={!!menuAt} title="Open something next to this, and more" onClick={(e) => setMenuAt(below(e.currentTarget))}>Split ▾</button>
       <button className="icon" title="Close this pane (Ctrl+Shift+W). The conversation is kept." aria-label="Close pane" onClick={() => void attempt(() => closePane(pane))}>×</button>
       {menuAt && (
@@ -63,7 +63,7 @@ function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: Sessio
               label: 'Copy resume command',
               disabled: !row,
               run: async () => {
-                await api.copy(`cd ${quote(conv.cwd)} && claude --resume ${conv.id}`)
+                await api.copy(`cd ${quote(conv.cwd)} && ${await api.resumeCommand(conv.id)}`)
                 toast('Copied. Paste it in a terminal to resume there.')
               }
             }
@@ -109,7 +109,7 @@ export function Chat({ conv, pane, focused }: { conv: Conv; pane: string; focuse
           {turns.map((t, i) => (
             <TurnView key={t.key} turn={t} previous={turns[i - 1]} convId={conv.id} cwd={conv.cwd} active={busy && i === turns.length - 1} branches={branches.get(t.key)} />
           ))}
-          {conv.loaded && !turns.length && <p className="muted empty">What should Claude work on in <b>{conv.cwd}</b>?</p>}
+          {conv.loaded && !turns.length && <p className="muted empty">What should {agentInfo(conv.agent).name} work on in <b>{conv.cwd}</b>?</p>}
           {conv.streaming && (runningShell ? <pre className="result">{conv.streaming}</pre> : <Md text={conv.streaming} />)}
           {conv.running && !conv.streaming && !conv.asks.length && <div className="working" role="status">{(!activity[conv.id]?.steps.length && activity[conv.id]?.doing) || 'Working'}…</div>}
           {conv.error && <div className="error" role="alert">{conv.error}</div>}
@@ -119,7 +119,7 @@ export function Chat({ conv, pane, focused }: { conv: Conv; pane: string; focuse
         {conv.asks[0] && <Ask key={conv.asks[0].requestId} ask={conv.asks[0]} />}
         {row?.openElsewhere ? (
           <div className="elsewhere">
-            <span>This conversation is open in another Claude Code (process {row.openElsewhere}). You can follow it here. To write, close it there or work in a fork.</span>
+            <span>This conversation is open in another {agentInfo(conv.agent).program} (process {row.openElsewhere}). You can follow it here. To write, close it there or work in a fork.</span>
             <button className="primary" disabled={!finished} onClick={() => void attempt(() => fork(conv.id, finished && lastSaved(finished), conv.draft))}>⑂ Fork</button>
           </div>
         ) : (

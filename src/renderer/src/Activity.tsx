@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Activity, Proc, Task } from '../../shared/types'
-import { api, attempt, open, toggleActivity, useStore } from './store'
+import { agentOf, api, attempt, open, toggleActivity, useStore } from './store'
 import { compact } from './Usage'
 
 const EMPTY: Activity = { steps: [], tasks: [], hooks: [] }
@@ -112,7 +112,7 @@ function Section({ id, title, elsewhere, running, waiting, activity: a, procs, n
       {listed.length > 0 && <h3>Processes</h3>}
       {listed.map((p) => (
         <div key={p.pid} className="act-row proc">
-          <span className="act-text" title={`${p.pid}: ${p.command}${p.detached ? ' (left running on its own; stays after you quit)' : ''}`}>{p.main ? 'Claude Code' : <code>{p.command}</code>}</span>
+          <span className="act-text" title={`${p.pid}: ${p.command}${p.detached ? ' (left running on its own; stays after you quit)' : ''}`}>{p.main ? agentOf(id).program : <code>{p.command}</code>}</span>
           <span className="muted num" title="Processor and memory use">{p.cpu.toFixed(0)}% · {Math.round(p.memory / 1048576)} MB</span>
           <time>{duration(now - p.startedAt)}</time>
           {!p.main && <button className="quiet" title={`Ask process ${p.pid} to quit`} onClick={() => void attempt(() => api.endProcess(id, p.pid))}>End</button>}

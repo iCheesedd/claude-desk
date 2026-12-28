@@ -2,13 +2,14 @@ import { randomUUID, type UUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { query, type PermissionResult, type Query, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
-import { formatShell } from '../shared/shell'
-import type { AppEvent, Block, Capabilities, Mode, PermissionReply, SendRequest } from '../shared/types'
+import { query, type PermissionMode, type PermissionResult, type Query, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import { formatShell } from '../../../shared/shell'
+import type { AppEvent, Block, Capabilities, PermissionReply, SendRequest } from '../../../shared/types'
 import { ActivityTracker } from './activity'
 import { moveChat } from './move'
+import { askKind, describeUpdate } from './permissions'
 import { claudeEnded } from './processes'
-import { runShell, type ShellRun } from './shell'
+import { runShell, type ShellRun } from '../../shell'
 
 /** An async iterable we can push prompts into for as long as the session lives. */
 class PromptStream implements AsyncIterable<SDKUserMessage> {
@@ -109,7 +110,7 @@ export class Runner {
       options: {
         cwd: req.cwd,
         ...(req.isNew ? { sessionId: req.sessionId } : { resume: req.sessionId }),
-        permissionMode: req.mode,
+        permissionMode: req.mode as PermissionMode,
         ...(req.model ? { model: req.model } : {}),
         systemPrompt: { type: 'preset', preset: 'claude_code' },
         includePartialMessages: true,
@@ -146,13 +147,14 @@ export class Runner {
               ask: {
                 requestId,
                 sessionId: req.sessionId,
+                kind: askKind(toolName),
                 toolName,
                 input,
                 title: o.title,
                 description: o.description,
                 reason: o.decisionReason,
                 defaultToNo: o.defaultToNo,
-                suggestions
+                always: suggestions.map(describeUpdate)
               }
             })
           })
@@ -285,10 +287,10 @@ export class Runner {
     else await this.live.get(id)?.query.interrupt()
   }
 
-  async setMode(id: string, mode: Mode): Promise<void> {
+  async setMode(id: string, mode: string): Promise<void> {
     const live = this.live.get(id)
     if (!live) return
-    const r = await live.query.setPermissionMode(mode)
+    const r = await live.query.setPermissionMode(mode as PermissionMode)
     if (r?.mode) this.emit({ kind: 'mode', sessionId: id, mode: r.mode })
   }
 

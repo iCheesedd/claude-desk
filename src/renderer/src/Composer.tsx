@@ -1,19 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { parseShell } from '../../shared/shell'
-import type { Mode } from '../../shared/types'
 import { ImageRow } from './ImageRow'
 import { MOST_IMAGES, pastedImages, readImages } from './images'
-import { addImages, attempt, clearDraft, getState, removeImage, send, setDraft, setMode, setModel, startNew, stop, toggleActivity, toast, unqueue, useStore, type Conv } from './store'
-
-const MODES: Record<Mode, string> = {
-  default: 'Ask before acting',
-  acceptEdits: 'Accept edits',
-  plan: 'Plan only',
-  auto: 'Auto'
-}
+import { addImages, agentInfo, attempt, clearDraft, getState, removeImage, send, setDraft, setMode, setModel, startNew, stop, toggleActivity, toast, unqueue, useStore, type Conv } from './store'
 
 export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): React.JSX.Element {
-  const { caps, activity, showActivity, composeTick } = useStore()
+  const { caps: allCaps, activity, showActivity, composeTick } = useStore()
+  const agent = agentInfo(conv.agent)
+  const caps = allCaps[agent.id] ?? { models: [], commands: [] }
   const background = activity[conv.id]?.tasks.filter((t) => t.background && t.status === 'running').length ?? 0
   const ref = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -99,8 +93,8 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
         ref={ref}
         rows={1}
         value={conv.draft}
-        aria-label="Message Claude"
-        placeholder={conv.running ? 'Queue a follow-up' : 'Message Claude, or / for commands'}
+        aria-label={`Message ${agent.name}`}
+        placeholder={conv.running ? 'Queue a follow-up' : `Message ${agent.name}, or / for commands`}
         onChange={(e) => setDraft(conv.id, e.target.value)}
         onPaste={(event) => {
           const files = pastedImages(event.clipboardData)
@@ -123,9 +117,9 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
         }}
       />
       <div className="composer-bar">
-        <select aria-label="Permission mode" value={conv.mode} onChange={(e) => setMode(conv.id, e.target.value as Mode)}>
-          {Object.entries(MODES).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-          {!(conv.mode in MODES) && <option value={conv.mode}>{conv.mode}</option>}
+        <select aria-label="Permission mode" value={conv.mode} onChange={(e) => setMode(conv.id, e.target.value)}>
+          {agent.modes.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          {!agent.modes.some((mode) => mode.value === conv.mode) && <option value={conv.mode}>{conv.mode}</option>}
         </select>
         <select aria-label="Model" value={conv.model} onChange={(e) => setModel(conv.id, e.target.value)}>
           <option value="">Default model</option>

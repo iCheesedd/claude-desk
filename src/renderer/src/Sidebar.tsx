@@ -7,7 +7,7 @@ import { below, Menu, type MenuItem, type MenuPoint } from './Menu'
 import { isInRoot } from './root'
 import { RootButton } from './RootButton'
 import { SettingsWindow } from './Settings'
-import { api, attempt, closePane, currentFolder, getState, open, openTerminal, setShowHidden, showPalette, startNew, startNewInFolder, toggleActivity, useStore } from './store'
+import { agentInfo, api, attempt, closePane, currentFolder, getState, open, openTerminal, setShowHidden, showPalette, startNew, startNewInFolder, toggleActivity, useStore } from './store'
 import { shapeOf, showKind, startNaming, type Shape } from './tree'
 import { TreeBar } from './TreeBar'
 import { UsageTotal } from './Usage'
@@ -181,7 +181,7 @@ function Item({ node, indent, forkDepth }: { node: Node; indent: number; forkDep
           {forkDepth > 0 && <span className="fork-mark" aria-label="Fork">⑂</span>}
           <span className="row-title">{row.title}</span>
           {status && <span className={`dot ${status}`} title={status === 'asking' ? 'Waiting for your answer' : 'Working'} />}
-          {row.openElsewhere && <span className="badge" title="Open in another Claude Code">open</span>}
+          {row.openElsewhere && <span className="badge" title={`Open in another ${agentInfo(row.agent).program}`}>open</span>}
           <time>{ago(row.lastModified)}</time>
         </button>
         <button className="row-action" title="Open beside (Ctrl+click)" aria-label="Open beside" onClick={() => void attempt(() => open(row.id, true))}>◫</button>
