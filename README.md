@@ -125,3 +125,8 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
 - `src/main/runner.ts`: runs live conversations through the SDK
 - `src/renderer/src/store.ts`: interface state
 - `src/renderer/src/turns.ts`: groups messages into turns and finds branch points
+
+## License
+
+Claude Desk is free to use, change and share under the [MIT License](LICENSE). The libraries it uses have their own terms,
+among them Anthropic's Claude Agent SDK, which isn't open source.

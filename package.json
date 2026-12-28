@@ -4,6 +4,7 @@
   "private": true,
   "desktopName": "claude-desk.desktop",
   "description": "Desktop UI for Claude Code with first-class forking and resuming",
+  "license": "MIT",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
