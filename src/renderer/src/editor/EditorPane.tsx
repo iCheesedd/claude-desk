@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { Divider } from '../Divider'
+import { PaneBar } from '../PaneBar'
 import { NORMAL_WIDTHS, setWidths, SMALLEST, useWidths } from '../panels'
 import { agentOf, api, attempt, useStore, type EditorTab, type Pane, type TabView } from '../store'
 import { CodeView, type Cursor } from './CodeView'
@@ -29,7 +30,7 @@ export default function EditorPane({ pane, focused }: { pane: EditorPaneState; f
         e.preventDefault()
       }}
     >
-      <div className="tab-row">
+      <PaneBar id={pane.id} className="tab-row">
         <div className="tabs" role="tablist">
           {pane.tabs.map((t) => {
             const doc = t.view === 'edit' ? undefined : getDoc(t.path)
@@ -45,7 +46,7 @@ export default function EditorPane({ pane, focused }: { pane: EditorPaneState; f
           })}
         </div>
         <button className="close-all" title="Close every file in every editor" onClick={() => void attempt(closeAllEditors)}>Close all</button>
-      </div>
+      </PaneBar>
       {tab.view === 'edit' ? <EditTab key={tab.id} tab={tab} /> : <FileTab key={tab.path} tab={tab} pane={pane.id} focused={focused} />}
     </div>
   )

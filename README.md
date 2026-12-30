@@ -73,10 +73,23 @@ If a move fails, the chat is put back as it was.
 - **Split ▾** on a conversation opens a new conversation, a terminal or a fork next to it. In the sidebar, use ◫ or
   Ctrl+click. The layout comes back when you restart; terminals start fresh.
 - **Resize** any panel by dragging the line beside it: the sidebar, the panes, the activity panel, and the text and
-  preview of a Markdown file. Double-click a line to go back to the normal width. The widths are remembered.
+  preview of a Markdown file. Double-click a line to go back to the normal size. The sizes are remembered.
+- **Move** any panel by dragging the bar at its top. See below.
 - **Activity** shows, for each open conversation, what Claude is doing now, its sub-agents, background commands with
   live output, processes, hooks and how full its context is. Background work can be stopped one item at a time.
 - **Stop** ends the current reply but not background work. Quitting ends both, except processes that detached themselves.
+
+### Moving panels
+
+Drag a chat, terminal or editor by the bar at its top, where its name or file tabs are. Drop it to the left or right of
+another panel, or above or below it. The coloured area shows where it will land, and Esc cancels. Nothing in a panel
+restarts when it moves.
+
+The sidebar and the activity panel can go on the left or right of the window. Drag the sidebar by the empty space around
+the folder name at its top, and the activity panel by its title.
+
+You can also right-click any of these bars and choose where the panel goes. The arrangement is remembered: the panels in
+the middle for each root, and the sides for the whole app.
 
 ## Images
 
@@ -165,6 +178,10 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
 - `src/main/processes.ts`: the processes behind each conversation
 - `src/main/terminals.ts`: terminal panes
 - `src/renderer/src/chatDrag.ts`: dragging a conversation to another folder
+- `src/renderer/src/layout.ts`: where each panel stands, and what changes when one is moved or resized
+- `src/renderer/src/Panes.tsx`, `PaneBar.tsx`: the panels in the middle, and the bar that moves one
+- `src/renderer/src/panels.ts`: the widths and sides of the sidebar and activity panel
+- `src/renderer/src/Handle.tsx`, `panelDrag.ts`: dragging a panel by its bar
 - `src/renderer/src/store.ts`: interface state
 - `src/renderer/src/turns.ts`: groups messages into turns and finds branch points
 

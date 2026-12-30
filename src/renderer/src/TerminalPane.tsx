@@ -3,6 +3,7 @@ import { Terminal, type ITheme } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { useEffect, useRef } from 'react'
 import { isDark, onAppearanceChange } from './appearance'
+import { PaneBar } from './PaneBar'
 import { api, attempt, closePane, onTermData } from './store'
 
 // Resolved by the browser, so the terminal follows the app's light or dark colors.
@@ -82,13 +83,13 @@ export function TerminalPane({ id, cwd, focused }: { id: string; cwd: string; fo
 
   return (
     <>
-      <header className="top">
+      <PaneBar id={id} className="top">
         <div className="titles">
           <h1>Terminal</h1>
           <div className="muted small" title={cwd}>{cwd}</div>
         </div>
         <button className="icon" title="Close (Ctrl+Shift+W)" aria-label="Close terminal" onClick={() => void attempt(() => closePane(id))}>×</button>
-      </header>
+      </PaneBar>
       <div className="term-host" ref={host} />
     </>
   )

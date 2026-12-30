@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Activity, Proc, Task } from '../../shared/types'
+import { Handle } from './Handle'
+import { sideMoves } from './panels'
 import { agentOf, api, attempt, open, toggleActivity, useStore } from './store'
 import { compact } from './Usage'
 
@@ -43,10 +45,10 @@ export function ActivityPanel(): React.JSX.Element {
 
   return (
     <aside className="activity" aria-label="Activity">
-      <header className="top">
+      <Handle panel={{ kind: 'side', name: 'activity' }} className="top" moves={() => sideMoves('activity')}>
         <div className="titles"><h1>Activity</h1></div>
         <button className="icon" title="Hide (Ctrl+J)" aria-label="Hide activity" onClick={toggleActivity}>×</button>
-      </header>
+      </Handle>
       <div className="activity-list">
         {ids.map((id) => (
           <Section

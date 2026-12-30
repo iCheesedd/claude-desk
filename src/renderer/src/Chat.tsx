@@ -1,8 +1,9 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { SessionRow } from '../../shared/types'
 import { Ask } from './Ask'
 import { Composer } from './Composer'
 import { below, Menu, type MenuPoint } from './Menu'
+import { PaneBar } from './PaneBar'
 import { agentInfo, api, attempt, closePane, fork, open, openTerminal, startNew, toast, toggleActivity, useStore, type Conv } from './store'
 import { Tokens } from './Usage'
 import { totalOf } from '../../shared/usage'
@@ -22,7 +23,7 @@ function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: Sessio
     if (title && title !== row?.title) void attempt(() => api.rename(conv.id, title))
   }
   return (
-    <header className="top">
+    <PaneBar id={pane} className="top">
       <div className="titles">
         {name === null ? (
           <h1>
@@ -71,7 +72,7 @@ function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: Sessio
           ]}
         />
       )}
-    </header>
+    </PaneBar>
   )
 }
 
@@ -94,6 +95,15 @@ export function Chat({ conv, pane, focused }: { conv: Conv; pane: string; focuse
   useLayoutEffect(() => {
     if (pinned.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
   }, [conv.id, conv.msgs, conv.streaming, conv.asks, conv.error, conv.running])
+  useEffect(() => {
+    // Someone reading the end still wants to see it when the pane gets lower.
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) scroller.current!.scrollTop = scroller.current!.scrollHeight
+    })
+    observer.observe(scroller.current!)
+
+    return () => observer.disconnect()
+  }, [])
 
   return (
     <>

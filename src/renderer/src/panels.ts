@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react'
 
-/** The narrowest each kind of panel may get, in pixels. */
-export const SMALLEST = { sidebar: 200, pane: 280, activity: 240, markdownHalf: 120 }
+/** The narrowest each kind of panel may get, and the lowest a pane may get, in pixels. */
+export const SMALLEST = { sidebar: 200, pane: 280, paneHeight: 160, activity: 240, markdownHalf: 120 }
 
 /** Matches the width of `.divider` in `styles.css`. */
-const DIVIDER_WIDTH = 7
+export const DIVIDER_WIDTH = 7
 
 const STORAGE_KEY = 'widths'
 
@@ -48,9 +48,49 @@ export function useWidths(): Widths {
   }, () => widths)
 }
 
-/** Returns the width that `paneCount` panes side by side need, in pixels. An empty middle needs as much as one pane. */
-export function smallestMiddle(paneCount: number): number {
-  const count = Math.max(paneCount, 1)
+/** The panels at the edges of the window. */
+export type SidePanel = 'sidebar' | 'activity'
+
+export type Edge = 'left' | 'right'
+
+const SIDES_KEY = 'sides'
+
+let sides = readSavedSides()
+
+/** Reads which side each panel was on the last time. The sidebar is normally on the left, and activity on the right. */
+function readSavedSides(): Record<SidePanel, Edge> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SIDES_KEY) ?? '{}')
+    return { sidebar: saved.sidebar === 'right' ? 'right' : 'left', activity: saved.activity === 'left' ? 'left' : 'right' }
+  } catch {
+    return { sidebar: 'left', activity: 'right' }
+  }
+}
+
+/** Puts `panel` at the `edge` of the window, and remembers it. */
+export function setSide(panel: SidePanel, edge: Edge): void {
+  sides = { ...sides, [panel]: edge }
+  localStorage.setItem(SIDES_KEY, JSON.stringify(sides))
+  listeners.forEach((notify) => notify())
+}
+
+/** Returns which side each panel is on, and redraws the component when that changes. */
+export function useSides(): Record<SidePanel, Edge> {
+  return useSyncExternalStore((notify) => {
+    listeners.add(notify)
+    return () => listeners.delete(notify)
+  }, () => sides)
+}
+
+/** Returns the menu entries that move `panel` to either side. */
+export const sideMoves = (panel: SidePanel): { label: string; disabled: boolean; run: () => void }[] => [
+  { label: 'Move to the left side', disabled: sides[panel] === 'left', run: () => setSide(panel, 'left') },
+  { label: 'Move to the right side', disabled: sides[panel] === 'right', run: () => setSide(panel, 'right') }
+]
+
+/** Returns the width that `columnCount` columns of panes need, in pixels. An empty middle needs as much as one. */
+export function smallestMiddle(columnCount: number): number {
+  const count = Math.max(columnCount, 1)
 
   return count * SMALLEST.pane + (count - 1) * DIVIDER_WIDTH
 }
@@ -62,14 +102,23 @@ export function smallestMiddle(paneCount: number): number {
  * If the panes still don't fit, the middle scrolls sideways.
  *
  * - `chosen`: the widths the user picked
- * - `paneCount`: how many panes are open side by side
+ * - `columnCount`: how many columns of panes there are
  * - `showActivity`: whether the activity panel is open
+ * - `sides`: which side each panel is on. If both are on one side, the sidebar is at the edge.
  */
-export function windowColumns(chosen: Widths, paneCount: number, showActivity: boolean): string {
+export function windowColumns(chosen: Widths, columnCount: number, showActivity: boolean, sides: Record<SidePanel, Edge>): string {
   const smallestSides = SMALLEST.sidebar + DIVIDER_WIDTH + (showActivity ? DIVIDER_WIDTH + SMALLEST.activity : 0)
-  const sidebar = `minmax(${SMALLEST.sidebar}px, ${chosen.sidebar}px) auto`
-  const middle = `minmax(min(${smallestMiddle(paneCount)}px, 100vw - ${smallestSides}px), 1fr)`
-  const activity = showActivity ? `auto minmax(${SMALLEST.activity}px, ${chosen.activity}px)` : ''
+  const line = 'auto'
+  const sidebar = `minmax(${SMALLEST.sidebar}px, ${chosen.sidebar}px)`
+  const middle = `minmax(min(${smallestMiddle(columnCount)}px, 100vw - ${smallestSides}px), 1fr)`
+  const activity = `minmax(${SMALLEST.activity}px, ${chosen.activity}px)`
 
-  return `${sidebar} ${middle} ${activity}`
+  // The same order as in `styles.css`.
+  return [
+    ...(sides.sidebar === 'left' ? [sidebar, line] : []),
+    ...(showActivity && sides.activity === 'left' ? [activity, line] : []),
+    middle,
+    ...(showActivity && sides.activity === 'right' ? [line, activity] : []),
+    ...(sides.sidebar === 'right' ? [line, sidebar] : [])
+  ].join(' ')
 }

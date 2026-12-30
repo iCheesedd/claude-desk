@@ -3,7 +3,9 @@ import type { SessionRow } from '../../shared/types'
 import { draggableChat, moveChatAndShow } from './chatDrag'
 import { baseName } from './editor/tabs'
 import { Folder, type FolderContext } from './Folder'
+import { Handle } from './Handle'
 import { below, Menu, type MenuItem, type MenuPoint } from './Menu'
+import { sideMoves } from './panels'
 import { isInRoot } from './root'
 import { RootButton } from './RootButton'
 import { SettingsWindow } from './Settings'
@@ -124,7 +126,7 @@ export function Sidebar(): React.JSX.Element {
 
   return (
     <nav className="sidebar" aria-label="Conversations">
-      <RootButton />
+      <Handle panel={{ kind: 'side', name: 'sidebar' }} className="root-bar" moves={() => sideMoves('sidebar')}><RootButton /></Handle>
       <div className="sidebar-top">
         <input ref={searchRef} type="search" placeholder="Search (Ctrl+K)" aria-label="Search conversations" value={search} onChange={(e) => setSearch(e.target.value)} />
         <button aria-haspopup="menu" aria-expanded={!!newMenu} title="Add a chat, file or folder" onClick={(e) => setNewMenu(below(e.currentTarget))}>New</button>

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { baseName, closeTabs, dirName } from './editor/tabs'
+import { addColumn, movePane, newColumnSize, resizeAt, type Line, type Place, type Side } from './layout'
 import { isInRoot } from './root'
 import { formatShell, parseShell } from '../../shared/shell'
 import type { Activity, AgentInfo, Api, AppEvent, Capabilities, ImageBlock, Msg, PermissionAsk, SessionRow } from '../../shared/types'
@@ -61,7 +62,7 @@ export type PaneContent =
   | { kind: 'terminal'; cwd: string }
   | { kind: 'editor'; tabs: EditorTab[]; active: string }
 
-export type Pane = { id: string; /** Share of the width. */ size: number } & PaneContent
+export type Pane = Place & PaneContent
 
 /** The folder the sidebar is limited to, or null for all folders. */
 export type Root = string | null
@@ -184,23 +185,28 @@ function layout(panes: Pane[], focus: string | null): void {
   localStorage.setItem(panesKey(state.root), JSON.stringify(panes))
 }
 
+/** Opens a pane as a new column, beside the one in use. */
 export function addPane(content: PaneContent): void {
-  const size = state.panes.length ? state.panes.reduce((n, p) => n + p.size, 0) / state.panes.length : 1
-  const pane: Pane = { ...content, id: crypto.randomUUID(), size }
-  const after = state.panes.findIndex((p) => p.id === state.focus)
-  layout(state.panes.toSpliced(after < 0 ? state.panes.length : after + 1, 0, pane), pane.id)
+  const pane: Pane = { ...content, id: crypto.randomUUID(), column: crypto.randomUUID(), size: newColumnSize(state.panes), height: 1 }
+  layout(addColumn(state.panes, pane, state.focus), pane.id)
 }
+
+/** Moves the pane `id` to a `side` of the pane `target`, and goes on in it. */
+export const movePaneTo = (id: string, target: string, side: Side): void => layout(movePane(state.panes, id, target, side), id)
+
+/** Returns only where `pane` is, for putting something else there. */
+const placeOf = ({ id, column, size, height }: Pane): Place => ({ id, column, size, height })
 
 /** Put a conversation on screen. Each one is only ever in one pane. */
 function show(conv: string, beside: boolean): void {
   const existing = state.panes.find((p) => p.kind === 'chat' && p.conv === conv)
   if (existing) layout(state.panes, existing.id)
   else if (beside || !state.chatPane) addPane({ kind: 'chat', conv })
-  else layout(state.panes.map((p) => (p.id === state.chatPane ? { id: p.id, size: p.size, kind: 'chat', conv } : p)), state.chatPane)
+  else layout(state.panes.map((p) => (p.id === state.chatPane ? { ...placeOf(p), kind: 'chat', conv } : p)), state.chatPane)
 }
 
 export function updatePane(id: string, content: PaneContent): void {
-  layout(state.panes.map((p) => (p.id === id ? { ...content, id, size: p.size } : p)), state.focus)
+  layout(state.panes.map((p) => (p.id === id ? { ...content, ...placeOf(p) } : p)), state.focus)
 }
 
 export function focusPane(id: string): void {
@@ -222,9 +228,8 @@ export function removePane(id: string): void {
   layout(panes, state.focus === id ? (panes[Math.min(i, panes.length - 1)]?.id ?? null) : state.focus)
 }
 
-export function resizePanes(sizes: Record<string, number>): void {
-  layout(state.panes.map((p) => ({ ...p, size: sizes[p.id] ?? p.size })), state.focus)
-}
+/** Moves the line `line`, so that what is before and after it has the ratio of `before` to `after`. */
+export const resizePanes = (line: Line, before: number, after: number): void => layout(resizeAt(state.panes, line, before, after), state.focus)
 
 /** Returns the ids of the open terminals. */
 const terminalIds = (): string[] => state.panes.filter((pane) => pane.kind === 'terminal').map((pane) => pane.id)
@@ -479,15 +484,22 @@ export async function openRoot(root: Root): Promise<void> {
   await rowsLoaded // before anything changes on screen, so that it changes only once
 
   terminalIds().forEach((id) => void api.termClose(id))
-  const saved: Pane[] = JSON.parse(localStorage.getItem(panesKey(root)) ?? '[]')
+  const saved: (PaneContent & Partial<Place>)[] = JSON.parse(localStorage.getItem(panesKey(root)) ?? '[]')
   set({ root, panes: [], focus: null, chatPane: null, current: null, palette: undefined })
 
+  const places: Partial<Place>[] = []
   for (const pane of saved) {
+    const count = state.panes.length
     if (pane.kind !== 'chat') addPane(pane)
     else await open(pane.conv, true).catch(() => {}) // skipped if it no longer exists
+    if (state.panes.length > count) places.push(pane)
   }
-  const sizes = state.panes.length === saved.length ? saved.map((pane) => pane.size) : []
-  layout(state.panes.map((pane, index) => ({ ...pane, size: sizes[index] ?? pane.size })), state.panes[0]?.id ?? null)
+  // Before panes could be stacked, they were saved without a column and height.
+  const placed = state.panes.map((pane, index) => {
+    const { column = pane.column, size = pane.size, height = pane.height } = places[index] ?? {}
+    return { ...pane, column, size, height }
+  })
+  layout(placed, placed[0]?.id ?? null)
   if (state.panes.length) return
 
   const inRoot = state.rows.filter((row) => !row.archived && isInRoot(row.cwd, root))

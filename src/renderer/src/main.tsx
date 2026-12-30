@@ -1,105 +1,120 @@
-import { Fragment, lazy, Suspense, useEffect } from 'react'
+import { useEffect, useState, type DragEvent, type HTMLAttributes } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ActivityPanel } from './Activity'
 import { showColours } from './appearance'
-import { Chat } from './Chat'
 import { Divider } from './Divider'
 import { Palette } from './editor/Palette'
 import { baseName } from './editor/tabs'
-import { NORMAL_WIDTHS, setWidths, SMALLEST, smallestMiddle, useWidths, windowColumns } from './panels'
+import { columnsOf } from './layout'
+import { useDragged } from './panelDrag'
+import { NORMAL_WIDTHS, setSide, setWidths, SMALLEST, smallestMiddle, useSides, useWidths, windowColumns, type Edge } from './panels'
+import { Panes } from './Panes'
 import { Sidebar } from './Sidebar'
 import { StartScreen } from './StartScreen'
-import { api, attempt, focusPane, init, resizePanes, startNew, startNewInFolder, useStore, type Pane } from './store'
-import { TerminalPane } from './TerminalPane'
+import { api, attempt, init, startNew, startNewInFolder, useStore } from './store'
 import './styles.css'
 import './editor/files.css'
 
-// Loaded the first time you open a file.
-const EditorPane = lazy(() => import('./editor/EditorPane'))
+/** Shows where the side panel being dragged would go, and puts it there when it is dropped. */
+function useSideDrop(): { edge: Edge | undefined; target: HTMLAttributes<HTMLElement> } {
+  const dragged = useDragged()
+  const sides = useSides()
+  const [edge, setEdge] = useState<Edge>()
+  const panel = dragged?.kind === 'side' ? dragged.name : undefined
 
-const NAMES = { chat: 'Conversation', terminal: 'Terminal', editor: 'Editor' }
+  /** Returns the edge that the pointer is nearest to, unless the panel is there already. */
+  const edgeFor = (event: DragEvent): Edge | undefined => {
+    const nearest = event.clientX < innerWidth / 2 ? 'left' : 'right'
+    return panel && sides[panel] !== nearest ? nearest : undefined
+  }
 
-/** The line between the panes `left` and `right`. Resetting it makes the two equally wide. */
-function PaneDivider({ left, right }: { left: Pane; right: Pane }): React.JSX.Element {
-  const total = left.size + right.size
+  return {
+    edge: panel && edge,
+    target: {
+      onDragOver: (event) => {
+        const found = edgeFor(event)
+        setEdge(found)
+        if (!found) return
 
-  return (
-    <Divider
-      label="Resize panes"
-      smallestBefore={SMALLEST.pane}
-      smallestAfter={SMALLEST.pane}
-      onResize={(before, after) => {
-        const sharePerPixel = total / (before + after)
-        resizePanes({ [left.id]: before * sharePerPixel, [right.id]: after * sharePerPixel })
-      }}
-      onReset={() => resizePanes({ [left.id]: total / 2, [right.id]: total / 2 })}
-    />
-  )
+        event.preventDefault() // allows dropping here
+        event.dataTransfer.dropEffect = 'move'
+      },
+      onDrop: (event) => {
+        const found = edgeFor(event)
+        setEdge(undefined)
+        if (!panel || !found) return
+
+        event.preventDefault()
+        setSide(panel, found)
+      }
+    }
+  }
 }
 
 /** The whole window: sidebar, open panes and activity panel. */
 function App(): React.JSX.Element {
-  const { root, convs, panes, focus, showActivity, palette, toast } = useStore()
+  const { root, panes, showActivity, palette, toast } = useStore()
   const widths = useWidths()
+  const sides = useSides()
+  const sideDrop = useSideDrop()
   useEffect(init, [])
   const message = toast && <div className="toast" role="status">{toast}</div>
 
   if (root === undefined) return <><StartScreen />{message}</>
 
+  const middle = smallestMiddle(columnsOf(panes).length)
+  const areTogether = showActivity && sides.sidebar === sides.activity
+
+  /** Changes the width of the sidebar. A neighbouring activity panel gives or takes the difference. */
+  const resizeSidebar = (before: number, after: number): void => {
+    const [sidebar, neighbour] = sides.sidebar === 'left' ? [before, after] : [after, before]
+    setWidths(areTogether ? { sidebar, activity: neighbour } : { sidebar })
+  }
+
+  const besideSidebar = areTogether ? SMALLEST.activity : middle
+  const [sidebarFirst, activityFirst] = [sides.sidebar === 'left', sides.activity === 'left']
+
   return (
-    <div className="app" style={{ gridTemplateColumns: windowColumns(widths, panes.length, showActivity) }}>
+    <div
+      className={`app sidebar-${sides.sidebar} ${showActivity ? `activity-${sides.activity}` : ''}`}
+      style={{ gridTemplateColumns: windowColumns(widths, columnsOf(panes).length, showActivity, sides) }}
+      {...sideDrop.target}
+    >
       <Sidebar />
       <Divider
         label="Resize sidebar"
-        smallestBefore={SMALLEST.sidebar}
-        smallestAfter={smallestMiddle(panes.length)}
-        onResize={(sidebar) => setWidths({ sidebar })}
+        className="sidebar-line"
+        smallestBefore={sidebarFirst ? SMALLEST.sidebar : besideSidebar}
+        smallestAfter={sidebarFirst ? besideSidebar : SMALLEST.sidebar}
+        onResize={resizeSidebar}
         onReset={() => setWidths({ sidebar: NORMAL_WIDTHS.sidebar })}
       />
-      <main className={panes.length > 1 ? 'split' : ''}>
-        {panes.map((p, i) => (
-          <Fragment key={p.id}>
-            {i > 0 && <PaneDivider left={panes[i - 1]} right={p} />}
-            <section
-              className={`pane ${p.id === focus ? 'focused' : ''}`}
-              style={{ flexGrow: p.size }}
-              aria-label={NAMES[p.kind]}
-              onPointerDownCapture={() => focusPane(p.id)}
-              onFocusCapture={() => focusPane(p.id)}
-            >
-              {p.kind === 'terminal' ? (
-                <TerminalPane id={p.id} cwd={p.cwd} focused={p.id === focus} />
-              ) : p.kind === 'editor' ? (
-                <Suspense fallback={<p className="muted pad">Opening…</p>}><EditorPane pane={p} focused={p.id === focus} /></Suspense>
-              ) : (
-                convs[p.conv] && <Chat conv={convs[p.conv]} pane={p.id} focused={p.id === focus} />
-              )}
-            </section>
-          </Fragment>
-        ))}
-        {!panes.length && (
+      <Panes
+        empty={
           <div className="welcome">
-            <p className="muted">Pick a conversation on the left, or</p>
+            <p className="muted">Pick a conversation in the sidebar, or</p>
             {root ? (
               <button className="primary" onClick={() => startNew(root)}>New chat in {baseName(root)}</button>
             ) : (
               <button className="primary" onClick={() => void attempt(startNewInFolder)}>Choose a folder to start</button>
             )}
           </div>
-        )}
-      </main>
+        }
+      />
       {showActivity && (
         <>
           <Divider
             label="Resize activity"
-            smallestBefore={smallestMiddle(panes.length)}
-            smallestAfter={SMALLEST.activity}
-            onResize={(_, activity) => setWidths({ activity })}
+            className="activity-line"
+            smallestBefore={activityFirst ? SMALLEST.activity : middle}
+            smallestAfter={activityFirst ? middle : SMALLEST.activity}
+            onResize={(before, after) => setWidths({ activity: activityFirst ? before : after })}
             onReset={() => setWidths({ activity: NORMAL_WIDTHS.activity })}
           />
           <ActivityPanel />
         </>
       )}
+      {sideDrop.edge && <div className={`landing at-${sideDrop.edge}`} />}
       {palette && <Palette key={palette.mode} {...palette} />}
       {message}
     </div>
