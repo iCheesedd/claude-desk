@@ -269,7 +269,8 @@ pre.add { background: light-dark(#e7f3e9, #1f3024); }
 .ask legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
 .ask fieldset > input { width: 100%; margin-top: 4px; }
 .option { display: flex; gap: 8px; padding: 3px 0; align-items: baseline; }
-.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 8px; max-width: 70vw; }
+/* Needs a layer of its own, because the panels are drawn later: their `order` is higher. */
+.toast { position: fixed; z-index: 10; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 8px; max-width: 70vw; }
 .composer.shell textarea, .prompt-text.command { font-family: var(--mono); font-size: 13px; }
 .shell-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu kbd { font: inherit; font-size: 12.5px; color: var(--muted); }
