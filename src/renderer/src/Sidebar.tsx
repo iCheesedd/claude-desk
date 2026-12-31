@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionRow } from '../../shared/types'
+import { CHAT_COLOURS, chooseColour, chosenColour, useChatColour } from './chatColours'
 import { draggableChat, moveChatAndShow } from './chatDrag'
 import { baseName } from './editor/tabs'
 import { Folder, type FolderContext } from './Folder'
@@ -10,6 +11,7 @@ import { isInRoot } from './root'
 import { RootButton } from './RootButton'
 import { SettingsWindow } from './Settings'
 import { agentInfo, agentOf, api, attempt, closePane, currentFolder, getState, open, openTerminal, setShowHidden, showPalette, startNew, startNewInFolder, toggleActivity, useStore } from './store'
+import { Stripe } from './Stripe'
 import { shapeOf, showKind, startNaming, type Shape } from './tree'
 import { TreeBar } from './TreeBar'
 import { UsageTotal } from './Usage'
@@ -163,8 +165,10 @@ export function Sidebar(): React.JSX.Element {
 
 function Item({ node, indent, forkDepth }: { node: Node; indent: number; forkDepth: number }): React.JSX.Element {
   const { row, children } = node
-  const { agents, convs, current, panes } = useStore()
+  const { agents, convs, current, panes, rows } = useStore()
   const [menuAt, setMenuAt] = useState<MenuPoint | null>(null)
+  const [coloursAt, setColoursAt] = useState<MenuPoint | null>(null)
+  const colour = useChatColour(row.id, row.cwd, rows)
   const shown = panes.some((p) => p.kind === 'chat' && p.conv === row.id)
   const conv = convs[row.id]
   const agent = agentInfo(row.agent)
@@ -187,6 +191,7 @@ function Item({ node, indent, forkDepth }: { node: Node; indent: number; forkDep
           setMenuAt({ x: event.clientX, y: event.clientY })
         }}
       >
+        <Stripe colour={colour} on="foreground" />
         <button className="row-main" onClick={(e) => void attempt(() => open(row.id, e.ctrlKey))} title={row.title} aria-current={row.id === current}>
           {forkDepth > 0 && <span className="fork-mark" aria-label="Fork">⑂</span>}
           <span className="row-title">{row.title}</span>
@@ -212,8 +217,19 @@ function Item({ node, indent, forkDepth }: { node: Node; indent: number; forkDep
           items={[
             { label: 'Open', run: () => open(row.id) },
             { label: 'Open beside', keys: 'Ctrl+click', run: () => open(row.id, true) },
+            { label: 'Colour…', run: () => setColoursAt(menuAt) },
             ...(agent.canMoveChats ? [{ label: 'Move to another folder…', run: chooseFolder }] : []),
             { label: row.archived ? 'Unarchive' : 'Archive', run: () => api.archive(row.id, !row.archived) }
+          ]}
+        />
+      )}
+      {coloursAt && (
+        <Menu
+          at={coloursAt}
+          close={() => setColoursAt(null)}
+          items={[
+            { label: 'Automatic', checked: !chosenColour(row.id), run: () => chooseColour(row.id) },
+            ...CHAT_COLOURS.map(({ id, name }) => ({ label: name, colour: id, checked: chosenColour(row.id) === id, run: () => chooseColour(row.id, id) }))
           ]}
         />
       )}

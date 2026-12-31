@@ -1,10 +1,15 @@
 import { useEffect, useRef } from 'react'
+import { Stripe } from './Stripe'
 import { attempt } from './store'
 
 export interface MenuItem {
   label: string
   keys?: string
   disabled?: boolean
+  /** For a list of choices: whether this is the one in use. */
+  checked?: boolean
+  /** The chat colour to show beside the label. */
+  colour?: string
   run: () => unknown
 }
 export interface MenuPoint {
@@ -45,14 +50,16 @@ export function Menu({ at, items, close }: { at: MenuPoint; items: MenuItem[]; c
       {items.map((item) => (
         <button
           key={item.label}
-          role="menuitem"
+          role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+          aria-checked={item.checked}
           disabled={item.disabled}
           onClick={() => {
             close()
             void attempt(async () => item.run())
           }}
         >
-          <span>{item.label}</span>
+          <span className={item.colour && 'colour-choice'}>{item.colour && <Stripe colour={item.colour} on="foreground" />}{item.label}</span>
+          {item.checked && <span aria-hidden="true">✓</span>}
           {item.keys && <kbd>{item.keys}</kbd>}
         </button>
       ))}

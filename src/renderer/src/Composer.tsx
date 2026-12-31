@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { parseShell } from '../../shared/shell'
+import { colourOn, useChatColour } from './chatColours'
+import { baseName } from './editor/tabs'
 import { ImageRow } from './ImageRow'
 import { MOST_IMAGES, pastedImages, readImages } from './images'
+import { Stripe } from './Stripe'
 import { addImages, agentInfo, attempt, clearDraft, getState, removeImage, send, setDraft, setMode, setModel, startNew, stop, toggleActivity, toast, unqueue, useStore, type Conv } from './store'
 
 export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): React.JSX.Element {
-  const { caps: allCaps, activity, showActivity, composeTick } = useStore()
+  const { rows, caps: allCaps, activity, showActivity, composeTick } = useStore()
+  const chatName = rows.find((row) => row.id === conv.id)?.title ?? 'New chat'
+  const colour = useChatColour(conv.id, conv.cwd, rows)
   const agent = agentInfo(conv.agent)
   const caps = allCaps[agent.id] ?? { models: [], commands: [] }
   const hasCommands = allCaps[agent.id]?.commands.length !== 0 // expected until the agent has answered
@@ -62,6 +67,7 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
   return (
     <div
       className={`composer ${shell ? 'shell' : ''}`}
+      style={{ '--composer-edge': shell ? 'var(--fork)' : colourOn('foreground', colour) } as React.CSSProperties}
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes('Files')) event.preventDefault() // allows dropping here
       }}
@@ -72,6 +78,11 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
         void attach([...event.dataTransfer.files])
       }}
     >
+      <div className="addressee" title={`${chatName}\n${conv.cwd}`}>
+        <Stripe colour={colour} on="foreground" />
+        <b>{chatName}</b>
+        <span className="muted">{baseName(conv.cwd)}</span>
+      </div>
       {conv.queue.map((q, i) => (
         <div key={i} className="queued">
           <span>Next: {q.text}{q.images.length > 0 && ` (${q.images.length === 1 ? '1 image' : `${q.images.length} images`})`}</span>
@@ -94,7 +105,7 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
         ref={ref}
         rows={1}
         value={conv.draft}
-        aria-label={`Message ${agent.name}`}
+        aria-label={`Message ${agent.name} in ${chatName}, folder ${baseName(conv.cwd)}`}
         placeholder={conv.running ? 'Queue a follow-up' : `Message ${agent.name}${hasCommands ? ', or / for commands' : ''}`}
         onChange={(e) => setDraft(conv.id, e.target.value)}
         onPaste={(event) => {

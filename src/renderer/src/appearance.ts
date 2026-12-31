@@ -1,4 +1,5 @@
 import type { Colours, Settings } from '../../shared/settings'
+import { showChatColours } from './chatColours'
 
 const darkScheme = matchMedia('(prefers-color-scheme: dark)')
 const listeners = new Set<() => void>()
@@ -30,5 +31,6 @@ export function showColours({ style, colours }: Settings): void {
   page.classList.toggle('custom-style', !!custom)
 
   for (const [name, colour] of Object.entries(custom ?? {})) page.style.setProperty(`--custom-${name}`, colour)
+  showChatColours(custom)
   tellListeners()
 }

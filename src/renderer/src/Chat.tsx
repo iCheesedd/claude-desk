@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { SessionRow } from '../../shared/types'
 import { Ask } from './Ask'
+import { useChatColour } from './chatColours'
 import { Composer } from './Composer'
 import { below, Menu, type MenuPoint } from './Menu'
 import { PaneBar } from './PaneBar'
+import { Stripe } from './Stripe'
 import { agentInfo, api, attempt, closePane, fork, open, openTerminal, startNew, toast, toggleActivity, useStore, type Conv } from './store'
 import { Tokens } from './Usage'
 import { totalOf } from '../../shared/usage'
@@ -17,6 +19,7 @@ function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: Sessio
   const [menuAt, setMenuAt] = useState<MenuPoint | null>(null)
   const [name, setName] = useState<string | null>(null)
   const parent = rows.find((r) => r.id === row?.forkedFrom?.sessionId)
+  const colour = useChatColour(conv.id, conv.cwd, rows)
   const save = (): void => {
     const title = name?.trim()
     setName(null)
@@ -24,6 +27,7 @@ function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: Sessio
   }
   return (
     <PaneBar id={pane} className="top">
+      <Stripe colour={colour} on="background" />
       <div className="titles">
         {name === null ? (
           <h1>

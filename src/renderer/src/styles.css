@@ -100,7 +100,12 @@ main { order: 5; }
 .row { display: flex; align-items: center; border-radius: 6px; }
 .row:hover { background: var(--hover); }
 .row.current { background: var(--selected); }
-.row.archived { opacity: 0.6; }
+/* The stripe keeps its full colour, which would be hard to see when faded. */
+.row.archived > :not(.stripe) { opacity: 0.6; }
+.stripe { flex: none; align-self: stretch; width: 4px; border-radius: 2px; }
+.row > .stripe { margin: 4px 7px 4px 0; }
+.colour-choice { display: flex; gap: 9px; }
+.colour-choice .stripe { width: 14px; margin: 4px 0; }
 .row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 5px 4px 5px 0; text-align: left; }
 .row-title { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .row time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -229,8 +234,15 @@ pre.add { background: light-dark(#e7f3e9, #1f3024); }
 .error { color: var(--bad); border: 1px solid currentColor; border-radius: 6px; padding: 8px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .dock { padding-bottom: 16px; min-height: 0; overflow-y: auto; }
-.composer { border: 1px solid var(--line); border-radius: 12px; background: var(--raised); padding: 10px; }
-.composer:focus-within { border-color: var(--muted); }
+.composer { border: 1px solid var(--composer-edge); border-radius: 12px; background: var(--raised); padding: 10px; }
+/* A second line shows that you are writing here. */
+.composer:focus-within { box-shadow: inset 0 0 0 1px var(--composer-edge); }
+.addressee { display: flex; gap: 7px; margin-bottom: 6px; padding: 0 4px; font-size: 12.5px; white-space: nowrap; }
+.addressee .stripe { margin: 2px 0; }
+.addressee b, .addressee .muted { overflow: hidden; text-overflow: ellipsis; }
+/* A long name gives way first, but both stay readable. */
+.addressee b { flex: 0 1 auto; min-width: 40px; font-weight: 600; }
+.addressee .muted { flex: 0 0 auto; max-width: 45%; }
 .composer textarea { display: block; width: 100%; resize: none; border: 0; outline: 0; background: none; padding: 2px 4px; }
 .composer-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; }
 .composer-bar select { flex: 0 1 auto; min-width: 60px; max-width: 190px; }
@@ -258,7 +270,6 @@ pre.add { background: light-dark(#e7f3e9, #1f3024); }
 .ask fieldset > input { width: 100%; margin-top: 4px; }
 .option { display: flex; gap: 8px; padding: 3px 0; align-items: baseline; }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 8px; max-width: 70vw; }
-.composer.shell, .composer.shell:focus-within { border-color: var(--fork); }
 .composer.shell textarea, .prompt-text.command { font-family: var(--mono); font-size: 13px; }
 .shell-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu kbd { font: inherit; font-size: 12.5px; color: var(--muted); }

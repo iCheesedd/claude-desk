@@ -68,6 +68,14 @@ where they are, and so do its forks.
 A chat can't be moved while Claude is working in it, while it has background work, or while another Claude Code has it open.
 If a move fails, the chat is put back as it was.
 
+### Telling chats apart
+
+The message box always names the chat and folder that your message goes to. Each chat also has a colour, shown as a stripe
+beside its name and around its message box. All chats in a folder share a colour, which the app chooses.
+
+To give one chat its own colour, right-click it in the sidebar and choose **Colour…**. Its forks take that colour too,
+unless you give them another. **Automatic** goes back.
+
 ## Split view, terminals and activity
 
 - **Split ▾** on a conversation opens a new conversation, a terminal or a fork next to it. In the sidebar, use ◫ or
@@ -177,6 +185,7 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
 - `src/renderer/src/Usage.tsx`: token counts
 - `src/main/processes.ts`: the processes behind each conversation
 - `src/main/terminals.ts`: terminal panes
+- `src/renderer/src/chatColours.ts`, `Stripe.tsx`: the colour of each chat
 - `src/renderer/src/chatDrag.ts`: dragging a conversation to another folder
 - `src/renderer/src/layout.ts`: where each panel stands, and what changes when one is moved or resized
 - `src/renderer/src/Panes.tsx`, `PaneBar.tsx`: the panels in the middle, and the bar that moves one
