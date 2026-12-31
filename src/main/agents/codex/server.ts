@@ -1,5 +1,6 @@
 import { accessSync, constants } from 'node:fs'
 import path from 'node:path'
+import type { MemoryGroup } from '../../memory'
 import { joinBackground, startProcess, type Connection } from './connection'
 import type { NotificationParams, QuestionParams } from './protocol'
 
@@ -42,11 +43,12 @@ export class CodexServer {
    *
    * - `listener`: gets what Codex sends by itself
    * - `background`: the socket file of a running Codex to join, instead of starting one
+   * - `group`: limits the memory of a Codex that is started
    */
-  static async start(listener?: ServerListener, background?: string): Promise<CodexServer> {
+  static async start(listener?: ServerListener, background?: string, group?: MemoryGroup): Promise<CodexServer> {
     const server = new CodexServer(listener)
     const onConnection = { received: (message: string) => server.receive(message), ended: (details: string) => server.end(details) }
-    server.connection = background ? await joinBackground(background, onConnection) : startProcess(onConnection)
+    server.connection = background ? await joinBackground(background, onConnection) : startProcess(onConnection, group)
 
     try {
       await server.request('initialize', { clientInfo: { name: 'claude_desk', title: 'Claude Desk', version: '0.1.0' }, capabilities: null })

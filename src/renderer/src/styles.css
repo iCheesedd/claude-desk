@@ -130,6 +130,7 @@ main { order: 5; }
 .settings legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
 .settings label { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; }
 .settings fieldset { min-height: 0; overflow-y: auto; }
+.settings fieldset p { margin: 2px 0 0; }
 .settings .colours { margin-left: 5px; padding-left: 16px; border-left: 1px solid var(--line); }
 .settings .colours label { align-items: center; }
 .settings .colours input { flex: none; width: 44px; height: 26px; padding: 2px; cursor: pointer; }

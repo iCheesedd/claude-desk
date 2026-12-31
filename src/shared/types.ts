@@ -198,6 +198,8 @@ export interface Api extends EditorApi {
   reply(sessionId: string, requestId: string, reply: PermissionReply): Promise<void>
   settings(): Promise<Settings>
   saveSettings(settings: Settings): Promise<void>
+  /** Whether the memory of chats can be limited on this computer. */
+  canLimitMemory(): Promise<boolean>
   copy(text: string): Promise<void>
   clipboard(): Promise<string>
   stopTask(sessionId: string, taskId: string): Promise<void>

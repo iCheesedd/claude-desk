@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { request } from 'node:http'
 import type { Socket } from 'node:net'
 import { createInterface } from 'node:readline'
+import type { MemoryGroup } from '../../memory'
 
 /** What to do with what arrives over a connection. */
 export interface ConnectionListener {
@@ -22,9 +23,11 @@ export interface Connection {
 const CLOSING_TIME_MS = 3_000
 const LONGEST_ERROR = 1_000
 
-/** Starts a Codex process of our own. It takes one message per line. */
-export function startProcess(listener: ConnectionListener): Connection {
-  const codex = spawn('codex', ['app-server'], { stdio: 'pipe' })
+/** Starts a Codex process of our own, in `group` if its memory is limited. It takes one message per line. */
+export function startProcess(listener: ConnectionListener, group?: MemoryGroup): Connection {
+  const [command, args] = group?.wrap('codex', ['app-server']) ?? ['codex', ['app-server']]
+  const codex = spawn(command, args, { stdio: 'pipe' })
+  group?.watch(codex)
   let errorOutput = ''
   codex.stderr.setEncoding('utf8').on('data', (text: string) => {
     errorOutput = (errorOutput + text).slice(-LONGEST_ERROR)

@@ -139,6 +139,20 @@ one agent, it also has the one that new chats use.
 **Custom** has colour pickers for the borders, background, text and foreground (the sidebar, boxes and buttons).
 The icon in your dock and app menu changes with it, if you installed the launcher.
 
+## Memory limits
+
+Each chat can use up to 4 GB of memory, counting its agent and everything the agent runs. All chats together can use half of
+your computer's memory. A command that goes over a limit is stopped by itself: the agent, the chat and the app go on. The
+chat says what was stopped, and the agent is told too, so that it can look for a way that needs less memory.
+
+Large builds may need more. **Settings** has other limits for each chat, up to 16 GB or none. A higher limit counts at once.
+A lower one never stops work that is going on: a chat that uses more already gets it the next time its agent starts.
+
+- A `!` command in a Claude chat has a limit of its own, of the same size. In a Codex chat it is part of the chat.
+- Files in `/tmp` count too on computers that keep that folder in memory.
+- Terminals, language servers, and Codex chats that you also have open in a terminal aren't limited.
+- Limits need Linux with systemd. Elsewhere, chats run without them.
+
 ## Token usage
 
 The bottom of the sidebar shows the tokens used by all chats, and the top of each chat shows its own. Click the total for
@@ -183,6 +197,7 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
 - `src/renderer/src/root.ts`, `StartScreen.tsx`, `RootButton.tsx`: which folder the sidebar is limited to
 - `src/renderer/src/tree.ts`, `src/renderer/src/TreeBar.tsx`: which folders are open, and what the sidebar lists
 - `src/renderer/src/Usage.tsx`: token counts
+- `src/main/memory.ts`: the memory limits of chats, and what happens when one is reached
 - `src/main/processes.ts`: the processes behind each conversation
 - `src/main/terminals.ts`: terminal panes
 - `src/renderer/src/chatColours.ts`, `Stripe.tsx`: the colour of each chat

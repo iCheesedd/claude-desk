@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { toolSummary } from '../../../shared/tools'
 import type { Activity, AppEvent, Msg, PermissionReply, SendRequest } from '../../../shared/types'
+import { canLimitMemory, MemoryGroup, noteForAgent } from '../../memory'
 import { processesFor } from '../../processes'
 import { backgroundSocket, chatHolders } from './folder'
 import { limitsForChat, limitsForPrompt } from './modes'
-import { hasCommands, readableCommand, wasLeftBehind } from './processes'
+import { hasCommands, isCodex, readableCommand, wasLeftBehind } from './processes'
 import type { Item, NotificationParams, QuestionParams, Thread, TurnError } from './protocol'
 import { readQuestion } from './questions'
 import { CodexServer, type ServerListener } from './server'
@@ -59,6 +60,10 @@ export class CodexChat {
   /** The id that the window gave to the command the user ran. */
   private commandMessage?: string
   private commandOutput = ''
+  /** Why the command the user ran was stopped, if that was for lack of memory. */
+  private lackOfMemory = ''
+  /** Limits the memory of Codex and everything it runs. */
+  private group?: MemoryGroup
   private newText = ''
   private partialText = ''
   private textTimer?: NodeJS.Timeout
@@ -115,7 +120,9 @@ export class CodexChat {
       asked: (method, params, requestId) => this.asked(method, params, requestId),
       stopped: (reason) => this.stopped(reason)
     }
-    const server = await CodexServer.start(listener, holder?.isBackground ? backgroundSocket : undefined)
+    await canLimitMemory()
+    this.group = new MemoryGroup({ readableCommand, isAgent: isCodex, onStopped: (reason) => this.commandStopped(reason) })
+    const server = await CodexServer.start(listener, holder?.isBackground ? backgroundSocket : undefined, this.group)
 
     try {
       const { account, requiresOpenaiAuth } = await server.request<{ account: unknown; requiresOpenaiAuth: boolean }>('account/read')
@@ -159,6 +166,7 @@ export class CodexChat {
   private async runCommand(server: CodexServer, request: SendRequest): Promise<void> {
     this.commandMessage = request.uuid
     this.commandOutput = ''
+    this.lackOfMemory = ''
     await server.request('thread/shellCommand', { threadId: this.id, command: request.command })
   }
 
@@ -230,6 +238,12 @@ export class CodexChat {
   /** Shows something that is complete. */
   private itemCompleted(item: Item): void {
     if (!this.turn) return
+
+    if (item.type === 'commandExecution') this.group?.look() // it may have been stopped only just now
+    if (item.type === 'commandExecution' && item.source === 'userShell' && this.lackOfMemory) {
+      // Without an exit code, because the one for an ended command would show as stopped by the user.
+      item = { ...item, exitCode: null, aggregatedOutput: [item.aggregatedOutput?.trimEnd(), this.lackOfMemory].filter(Boolean).join('\n') }
+    }
 
     this.items.set(item.id, item)
     if (item.type === 'agentMessage') this.dropText()
@@ -318,11 +332,22 @@ export class CodexChat {
     })
   }
 
-  /** Tells Codex something while it is working, such as what to do instead. */
-  private addToTurn(text: string): void {
+  /** Says that a command was stopped for lack of memory: below the command if the user ran it, or else to the user and Codex. */
+  private commandStopped(reason: string): void {
+    if (this.commandMessage) {
+      this.lackOfMemory = reason
+      return
+    }
+
+    this.show([{ uuid: randomUUID(), role: 'notice', content: `${reason} The chat goes on. You can change the limit in Settings.` }])
+    if (this.isRunning && this.turn) this.addToTurn(noteForAgent(reason), 'Codex had already finished, so it was not told about this.')
+  }
+
+  /** Tells Codex something while it is working, such as what to do instead. Shows `tooLate` if it has finished. */
+  private addToTurn(text: string, tooLate = 'Codex had already finished, so it did not get your reason for declining.'): void {
     const input = [{ type: 'text', text, text_elements: [] }]
     const request = this.server?.request('turn/steer', { threadId: this.id, expectedTurnId: this.turn, input })
-    request?.catch(() => this.show([{ uuid: randomUUID(), role: 'notice', content: 'Codex had already finished, so it did not get your reason for declining.' }]))
+    request?.catch(() => this.show([{ uuid: randomUUID(), role: 'notice', content: tooLate }]))
   }
 
   /** Takes a question off the screen. */
@@ -363,7 +388,8 @@ export class CodexChat {
   /** Handles the end of the Codex process. */
   private stopped(reason: Error): void {
     this.server = undefined
-    if (this.isRunning) this.reset(reason.message)
+    const lackOfMemory = this.group?.whyItEnded()
+    if (this.isRunning) this.reset(lackOfMemory ? `Codex was stopped, because ${lackOfMemory}. Send a message to go on.` : reason.message)
   }
 
   /** Ends the current reply or command. */

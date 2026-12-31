@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { stripVTControlCharacters } from 'node:util'
+import { MemoryGroup } from './memory'
 
 const HEAD = 10_000
 const TAIL = 20_000
@@ -15,14 +16,17 @@ export interface ShellRun {
   stop(): void
 }
 
-/** Run a command in the user's own shell, with their aliases and PATH. */
+/** Run a command in the user's own shell, with their aliases and PATH. It gets the same memory limit as a chat. */
 export function runShell(command: string, cwd: string, onOutput: (soFar: string) => void): ShellRun {
-  const child = spawn(process.env.SHELL || '/bin/bash', ['-ic', command], {
+  let lackOfMemory = ''
+  const group = new MemoryGroup({ onStopped: (reason) => (lackOfMemory = reason) })
+  const child = spawn(...group.wrap(process.env.SHELL || '/bin/bash', ['-ic', command]), {
     cwd,
     detached: true, // its own process group, so stopping it also stops what it started
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, PAGER: 'cat', GIT_PAGER: 'cat', TERM: 'dumb' }
   })
+  group.watch(child)
   let output = ''
   let timer: NodeJS.Timeout | undefined
   let stopped = false
@@ -57,9 +61,11 @@ export function runShell(command: string, cwd: string, onOutput: (soFar: string)
           clearTimeout(timer)
           child.stdout.destroy()
           child.stderr.destroy()
+          const reason = group.whyItEnded()
+          if (reason) lackOfMemory ||= `Stopped, because ${reason}.`
           resolve({
             output: clip(clean(output).trimEnd(), HEAD + TAIL),
-            note: stopped ? 'Stopped by the user' : signal ? `Ended by ${signal}` : code ? `Exit code ${code}` : ''
+            note: stopped ? 'Stopped by the user' : lackOfMemory ? lackOfMemory : signal ? `Ended by ${signal}` : code ? `Exit code ${code}` : ''
           })
         }, 100)
       )

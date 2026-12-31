@@ -1,14 +1,16 @@
+import { spawn } from 'node:child_process'
 import { randomUUID, type UUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { stripVTControlCharacters } from 'node:util'
-import { query, type PermissionMode, type PermissionResult, type Query, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import { query, type HookCallback, type PermissionMode, type PermissionResult, type Query, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { formatShell } from '../../../shared/shell'
 import type { AppEvent, Block, Capabilities, PermissionReply, SendRequest } from '../../../shared/types'
 import { ActivityTracker } from './activity'
 import { moveChat } from './move'
 import { askKind, describeUpdate } from './permissions'
-import { claudeEnded } from './processes'
+import { claudeEnded, withoutWrapper } from './processes'
+import { canLimitMemory, limitForAgent, MemoryGroup, noteForAgent } from '../../memory'
 import { runShell, type ShellRun } from '../../shell'
 
 /** An async iterable we can push prompts into for as long as the session lives. */
@@ -49,6 +51,8 @@ interface Live {
   running: boolean
   pendingText: string
   timer?: NodeJS.Timeout
+  /** Limits the memory of Claude Code and everything it runs. */
+  group: MemoryGroup
 }
 
 export class Runner {
@@ -72,26 +76,27 @@ export class Runner {
   }
 
   async send(req: SendRequest): Promise<void> {
+    const isLimited = await canLimitMemory()
     const move = this.moves.get(req.sessionId)
     if (move) return this.send({ ...req, cwd: await move.catch(() => req.cwd) })
 
     if (!existsSync(req.cwd)) throw new Error(`The folder ${req.cwd} no longer exists.`)
-    if (req.command === undefined) return this.push(req)
+    if (req.command === undefined) return this.push(req, isLimited)
 
     const run = runShell(req.command, req.cwd, (text) => this.emit({ kind: 'shell-output', sessionId: req.sessionId, text }))
     this.shells.set(req.sessionId, run)
     try {
       const text = formatShell(req.command, await run.done)
       this.emit({ kind: 'message', sessionId: req.sessionId, message: { uuid: req.uuid, role: 'user', content: text } })
-      this.push({ ...req, text }, false)
+      this.push({ ...req, text }, isLimited, false)
     } finally {
       this.shells.delete(req.sessionId)
     }
   }
 
   /** With `reply` false the message is only saved; Claude sees it with the next prompt. */
-  private push(req: SendRequest, reply = true): void {
-    const live = this.live.get(req.sessionId) ?? this.start(req)
+  private push(req: SendRequest, isLimited: boolean, reply = true): void {
+    const live = this.live.get(req.sessionId) ?? this.start(req, isLimited)
     this.setRunning(req.sessionId, live)
     live.prompts.push({
       type: 'user',
@@ -102,9 +107,32 @@ export class Runner {
     })
   }
 
-  private start(req: SendRequest): Live {
+  private start(req: SendRequest, isLimited: boolean): Live {
     const prompts = new PromptStream()
     let stderr = ''
+    const addToStderr = (text: string): void => {
+      stderr = (stderr + text).slice(-2000)
+    }
+
+    /** What was stopped for lack of memory that Claude doesn't know yet. */
+    let untold: string[] = []
+    const group = new MemoryGroup({
+      readableCommand: withoutWrapper,
+      onStopped: (reason) => {
+        untold.push(reason)
+        this.notice(req.sessionId, randomUUID(), `${reason} The chat goes on. You can change the limit in Settings.`)
+      }
+    })
+    /** Tells Claude what was stopped, together with the results of its commands or the next message. */
+    const tellClaude: HookCallback = async ({ hook_event_name }) => {
+      group.look() // the command may have been stopped only just now
+      const reasons = untold.join(' ')
+      untold = []
+      if (!reasons || (hook_event_name !== 'PostToolBatch' && hook_event_name !== 'UserPromptSubmit')) return {}
+
+      return { hookSpecificOutput: { hookEventName: hook_event_name, additionalContext: noteForAgent(reasons) } }
+    }
+
     const q = query({
       prompt: prompts,
       options: {
@@ -112,12 +140,22 @@ export class Runner {
         ...(req.isNew ? { sessionId: req.sessionId } : { resume: req.sessionId }),
         permissionMode: req.mode as PermissionMode,
         ...(req.model ? { model: req.model } : {}),
-        systemPrompt: { type: 'preset', preset: 'claude_code' },
+        systemPrompt: { type: 'preset', preset: 'claude_code', append: limitForAgent() },
         includePartialMessages: true,
         includeHookEvents: true,
         // The Activity panel can stop tasks one by one, so Stop ends the reply but not background work.
         perTaskStopAffordance: true,
-        stderr: (d) => (stderr = (stderr + d).slice(-2000)),
+        stderr: addToStderr,
+        ...(isLimited && {
+          hooks: { PostToolBatch: [{ hooks: [tellClaude] }], UserPromptSubmit: [{ hooks: [tellClaude] }] },
+          spawnClaudeCodeProcess: ({ command, args, cwd, env, signal }) => {
+            const claude = spawn(...group.wrap(command, args), { cwd, env, signal, stdio: 'pipe' })
+            claude.stderr.setEncoding('utf8').on('data', addToStderr) // the SDK only does this for processes it starts itself
+            group.watch(claude)
+
+            return claude
+          }
+        }),
         canUseTool: (toolName, input, o) =>
           new Promise<PermissionResult>((resolve) => {
             const requestId = randomUUID()
@@ -160,7 +198,7 @@ export class Runner {
           })
       }
     })
-    const live: Live = { query: q, prompts, running: false, pendingText: '' }
+    const live: Live = { query: q, prompts, running: false, pendingText: '', group }
     this.live.set(req.sessionId, live)
     void this.consume(req.sessionId, live, () => stderr)
     return live
@@ -172,7 +210,10 @@ export class Runner {
       for await (const m of live.query) this.handle(id, live, m)
       if (live.running) error = 'Claude Code stopped unexpectedly.'
     } catch (e) {
-      error = [e instanceof Error ? e.message : String(e), stderr().trim()].filter(Boolean).join('\n')
+      const reason = live.group.whyItEnded()
+      error = reason
+        ? `Claude Code was stopped, because ${reason}. Send a message to go on.`
+        : [e instanceof Error ? e.message : String(e), stderr().trim()].filter(Boolean).join('\n')
     }
     this.dropText(live)
     this.tracker(id).closed()

@@ -8,6 +8,7 @@ import { createClaude } from './agents/claude'
 import { createCodex, isCodexInstalled } from './agents/codex'
 import { createEditor } from './editor'
 import { keepLauncherIconInStyle } from './launcher'
+import { canLimitMemory } from './memory'
 import { processesFor } from './processes'
 import { applySettings, firstWindowColour, readSettings, saveSettings } from './settings'
 import { Terminals } from './terminals'
@@ -42,6 +43,7 @@ const api: Omit<Api, 'onEvent'> = {
   },
   settings: async () => readSettings(),
   saveSettings: async (settings) => saveSettings(settings),
+  canLimitMemory,
   copy: async (text) => clipboard.writeText(text),
   clipboard: async () => clipboard.readText(),
   processes,
@@ -164,6 +166,7 @@ if (!app.requestSingleInstanceLock()) {
       ])
     )
     applySettings(readSettings())
+    void canLimitMemory() // so that the first message doesn't wait for it
     keepLauncherIconInStyle()
     createWindow()
     win!.setMenuBarVisibility(false)

@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { app, nativeTheme } from 'electron'
-import { isDarkColour, NORMAL_COLOURS, NORMAL_SETTINGS, STYLES, type Colours, type Settings } from '../shared/settings'
+import { setChatMemory } from './memory'
+import { CHAT_MEMORY_CHOICES, isDarkColour, NORMAL_COLOURS, NORMAL_SETTINGS, STYLES, type Colours, type Settings } from '../shared/settings'
 
 const settingsFile = (): string => path.join(app.getPath('userData'), 'settings.json')
 
@@ -30,7 +31,8 @@ export function readSettings(): Settings {
     style: style === 'custom' && !colours ? NORMAL_SETTINGS.style : style,
     colours,
     startedFrom: saved?.startedFrom === 'light' || saved?.startedFrom === 'dark' ? saved.startedFrom : undefined,
-    newChatAgent: typeof saved?.newChatAgent === 'string' ? saved.newChatAgent : undefined
+    newChatAgent: typeof saved?.newChatAgent === 'string' ? saved.newChatAgent : undefined,
+    chatMemory: CHAT_MEMORY_CHOICES.find((choice) => choice === saved?.chatMemory) ?? NORMAL_SETTINGS.chatMemory
   }
 }
 
@@ -40,7 +42,8 @@ export function readSettings(): Settings {
  * Electron tells the page whether it is light or dark, so the editor, terminals and colours all follow by themselves.
  * A custom style counts as whichever suits its background.
  */
-export function applySettings({ style, colours }: Settings): void {
+export function applySettings({ style, colours, chatMemory }: Settings): void {
+  setChatMemory(chatMemory)
   if (style !== 'custom') nativeTheme.themeSource = style
   else if (colours) nativeTheme.themeSource = isDarkColour(colours.background) ? 'dark' : 'light'
 }

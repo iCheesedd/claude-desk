@@ -18,6 +18,9 @@ export const NORMAL_COLOURS: Record<'light' | 'dark', Colours> = {
   dark: { borders: '#3a3733', background: '#1d1c1a', text: '#ebe7df', foreground: '#282624' }
 }
 
+/** How many gigabytes each chat can be limited to. 0 is no limit. */
+export const CHAT_MEMORY_CHOICES = [2, 4, 8, 16, 0]
+
 /** Everything the user can change in the Settings window. */
 export interface Settings {
   style: Style
@@ -27,9 +30,11 @@ export interface Settings {
   startedFrom?: 'light' | 'dark'
   /** The id of the agent that new chats use. Without it, or if that agent isn't there, it's the first. */
   newChatAgent?: string
+  /** One of `CHAT_MEMORY_CHOICES`. */
+  chatMemory: number
 }
 
-export const NORMAL_SETTINGS: Settings = { style: 'system' }
+export const NORMAL_SETTINGS: Settings = { style: 'system', chatMemory: 4 }
 
 const DARK_BELOW = 128
 

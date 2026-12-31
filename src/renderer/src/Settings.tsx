@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NORMAL_COLOURS, type Colours, type Settings, type Style } from '../../shared/settings'
+import { CHAT_MEMORY_CHOICES, NORMAL_COLOURS, type Colours, type Settings, type Style } from '../../shared/settings'
 import { isDark, showColours } from './appearance'
 import { api, attempt, newChatAgent, setNewChatAgent, useStore } from './store'
 
@@ -37,11 +37,16 @@ function ColourPickers({ colours, onPick, onReset }: { colours: Colours; onPick:
 export function SettingsWindow({ close }: { close: () => void }): React.JSX.Element | null {
   const { agents } = useStore()
   const [settings, setSettings] = useState<Settings>()
+  const [canLimit, setCanLimit] = useState(true)
   const dialog = useRef<HTMLDialogElement>(null)
   const isLoaded = settings !== undefined
 
   useEffect(() => {
-    void attempt(async () => setSettings(await api.settings()))
+    void attempt(async () => {
+      const [saved, isPossible] = await Promise.all([api.settings(), api.canLimitMemory()])
+      setCanLimit(isPossible)
+      setSettings(saved)
+    })
   }, [])
 
   useEffect(() => {
@@ -109,6 +114,22 @@ export function SettingsWindow({ close }: { close: () => void }): React.JSX.Elem
           ))}
         </fieldset>
       )}
+      <fieldset>
+        <legend>Memory</legend>
+        {canLimit ? (
+          <>
+            <label>
+              <span>Limit for each chat</span>
+              <select value={settings.chatMemory} onChange={(event) => change({ chatMemory: Number(event.target.value) })}>
+                {CHAT_MEMORY_CHOICES.map((choice) => <option key={choice} value={choice}>{choice ? `${choice} GB` : 'No limit'}</option>)}
+              </select>
+            </label>
+            <p className="muted small">A command that goes over it is stopped, and the chat goes on. All chats together can use half of this computer’s memory.</p>
+          </>
+        ) : (
+          <p className="muted small">Limits for chats aren’t available on this computer. They need Linux with systemd.</p>
+        )}
+      </fieldset>
     </dialog>
   )
 }

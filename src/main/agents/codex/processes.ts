@@ -3,6 +3,9 @@ import { readdir, readFile } from 'node:fs/promises'
 /** Codex puts the chat's id in the environment of every command it runs. */
 export const wasLeftBehind = (environment: string, id: string): boolean => environment.includes(`CODEX_THREAD_ID=${id}\0`)
 
+/** Whether a command line is Codex itself. It starts as a small program that starts the real one. */
+export const isCodex = (args: string[]): boolean => args.at(-1) === 'app-server' || args[0]?.endsWith('/codex-code-mode-host') === true
+
 /** Codex starts a command from a long script that first sets up the user's environment. This finds the command at its end. */
 const AT_END_OF_SCRIPT = /\nexec '[^']*sh' -l?c '([\s\S]*)'\s*$/
 
