@@ -158,7 +158,8 @@ export type AppEvent =
   | EditorEvent
   | { kind: 'activity'; sessionId: string; activity: Activity }
   | { kind: 'term-data'; id: string; data: string }
-  | { kind: 'term-exit'; id: string }
+  /** `wasKilled` when something else than the user or the shell itself ended it, such as the system for lack of memory. */
+  | { kind: 'term-exit'; id: string; wasKilled: boolean }
   | { kind: 'sessions-changed' }
   /** The new chat `from` has got an id from its agent, which is used from now on. */
   | { kind: 'chat-id'; from: string; to: string }

@@ -9,6 +9,8 @@ import { promisify } from 'node:util'
 //
 // Linux can limit the memory of a group of processes. When a group reaches its limit, only something in that group is
 // ended. Each chat gets such a group, through systemd, and all of them are in one shared group with a limit of its own.
+// Terminals get groups too, without a limit. When the computer itself runs out of memory, the system may end a whole
+// group, and that shouldn't be the app's.
 
 const run = promisify(execFile)
 
@@ -51,12 +53,18 @@ let explained = 0
 /** Returns `limit` in the way systemd wants it. */
 const limitSetting = (limit?: number): string => `MemoryMax=${limit ?? 'infinity'}`
 
-/** Returns the arguments that make `systemd-run` start something in a new group called `name`. */
+/** Returns the arguments that make `systemd-run` use a new group called `name`, without a limit. More can follow. */
+const plainGroupArguments = (name: string): string[] => [
+  '--user', '--scope', '--quiet', '--collect', `--unit=${name}`,
+  '-p', 'OOMPolicy=continue' // otherwise systemd ends the whole group when one process is ended
+]
+
+/** Returns the arguments that make `systemd-run` start something in a new group for a chat called `name`. */
 const groupArguments = (name: string, limit?: number): string[] => [
-  '--user', '--scope', '--quiet', '--collect', `--slice=${SHARED_GROUP}`, `--unit=${name}`,
+  ...plainGroupArguments(name),
+  `--slice=${SHARED_GROUP}`,
   '-p', limitSetting(limit),
   '-p', 'MemorySwapMax=0', // swapping would slow the whole computer down first
-  '-p', 'OOMPolicy=continue', // otherwise systemd ends the whole group
   '--'
 ]
 
@@ -85,6 +93,14 @@ let prepared: Promise<boolean> | undefined
 
 /** Resolves to whether memory can be limited here. Wait for this before making a `MemoryGroup`. */
 export const canLimitMemory = (): Promise<boolean> => (prepared ??= prepare())
+
+/**
+ * Returns what to run instead of `command`, so that it runs in a group of its own without a limit. The process keeps its id.
+ *
+ * Without support for groups, or before `canLimitMemory` has resolved, this is the command itself.
+ */
+export const inOwnGroup = (command: string): [command: string, args: string[]] =>
+  sharedFolder ? ['systemd-run', [...plainGroupArguments(nameForGroup()), '--', command]] : [command, []]
 
 /** Sets the limit of each chat to `gigabytes`, or to none if that is 0, for new chats and for those in use. */
 export function setChatMemory(gigabytes: number): void {

@@ -1,6 +1,7 @@
 import { basename } from 'node:path'
 import { spawn, type IPty } from '@lydell/node-pty'
 import type { AppEvent } from '../shared/types'
+import { canLimitMemory, inOwnGroup } from './memory'
 
 interface Term {
   pty: IPty
@@ -15,16 +16,20 @@ interface Term {
 const PAUSE_ABOVE = 500_000
 const RESUME_BELOW = 100_000
 
+/** The number of the signal that ends a process without asking. */
+const SIGKILL = 9
+
 export class Terminals {
   private terms = new Map<string, Term>()
   constructor(private emit: (e: AppEvent) => void) {}
 
-  open(id: string, cwd: string, cols: number, rows: number): void {
+  async open(id: string, cwd: string, cols: number, rows: number): Promise<void> {
+    await canLimitMemory()
     if (this.terms.has(id)) return
     const shell = process.env.SHELL || '/bin/bash'
     const env: Record<string, string | undefined> = { ...process.env, COLORTERM: 'truecolor' }
     for (const k of ['CHROME_DESKTOP', 'GIO_LAUNCHED_DESKTOP_FILE', 'GIO_LAUNCHED_DESKTOP_FILE_PID']) delete env[k]
-    const pty = spawn(shell, [], { name: 'xterm-256color', cwd, cols, rows, env })
+    const pty = spawn(...inOwnGroup(shell), { name: 'xterm-256color', cwd, cols, rows, env })
     const term: Term = { pty, shell: basename(shell), buffer: '', undrawn: 0, paused: false }
     this.terms.set(id, term)
     const flush = (): void => {
@@ -43,10 +48,10 @@ export class Terminals {
       term.buffer += d
       term.timer ??= setTimeout(flush, 12)
     })
-    pty.onExit(() => {
+    pty.onExit(({ signal }) => {
       flush()
       this.terms.delete(id)
-      this.emit({ kind: 'term-exit', id })
+      this.emit({ kind: 'term-exit', id, wasKilled: signal === SIGKILL })
     })
   }
 

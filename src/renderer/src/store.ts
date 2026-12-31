@@ -423,6 +423,7 @@ function onEvent(e: AppEvent): void {
       return
     case 'term-exit':
       removePane(e.id)
+      if (e.wasKilled) toast('The system ended a terminal, probably because the computer ran out of memory.')
       return
     case 'sessions-changed':
       void attempt(refresh)

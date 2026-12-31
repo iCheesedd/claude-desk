@@ -150,7 +150,9 @@ A lower one never stops work that is going on: a chat that uses more already get
 
 - A `!` command in a Claude chat has a limit of its own, of the same size. In a Codex chat it is part of the chat.
 - Files in `/tmp` count too on computers that keep that folder in memory.
-- Terminals, language servers, and Codex chats that you also have open in a terminal aren't limited.
+- Terminals have no limit, because you choose what runs there. Each is kept apart from the app, though: if the computer
+  runs out of memory, the system ends that terminal or the command in it, and not the app.
+- Language servers, and Codex chats that you also have open in a terminal, aren't limited either.
 - Limits need Linux with systemd. Elsewhere, chats run without them.
 
 ## Token usage
@@ -197,7 +199,7 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
 - `src/renderer/src/root.ts`, `StartScreen.tsx`, `RootButton.tsx`: which folder the sidebar is limited to
 - `src/renderer/src/tree.ts`, `src/renderer/src/TreeBar.tsx`: which folders are open, and what the sidebar lists
 - `src/renderer/src/Usage.tsx`: token counts
-- `src/main/memory.ts`: the memory limits of chats, and what happens when one is reached
+- `src/main/memory.ts`: the memory limits of chats, what happens when one is reached, and what keeps terminals apart
 - `src/main/processes.ts`: the processes behind each conversation
 - `src/main/terminals.ts`: terminal panes
 - `src/renderer/src/chatColours.ts`, `Stripe.tsx`: the colour of each chat
