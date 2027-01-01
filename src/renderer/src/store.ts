@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { baseName, closeTabs, dirName } from './editor/tabs'
+import { baseName } from './editor/tabs'
 import { addColumn, movePane, newColumnSize, resizeAt, type Line, type Place, type Side } from './layout'
+import { mayClosePanes, typeOf } from './paneTypes'
 import { isInRoot } from './root'
 import { formatShell, parseShell } from '../../shared/shell'
 import type { Activity, AgentInfo, Api, AppEvent, Capabilities, ImageBlock, Msg, PermissionAsk, SessionRow } from '../../shared/types'
@@ -213,11 +214,11 @@ export function focusPane(id: string): void {
   if (state.focus !== id) layout(state.panes, id)
 }
 
+/** Closes the pane `id`, unless the user wants to keep what would be lost. */
 export async function closePane(id: string): Promise<void> {
   const pane = state.panes.find((p) => p.id === id)
-  if (!pane || (pane.kind === 'terminal' && !(await api.termMayClose([id])))) return
-  if (pane.kind === 'terminal') await api.termClose(id)
-  if (pane.kind === 'editor') return void (await closeTabs(id, pane.tabs.map((t) => t.id)))
+  if (!pane || !(await mayClosePanes([pane]))) return
+  await typeOf(pane)?.end?.(pane)
   removePane(id)
 }
 
@@ -231,24 +232,16 @@ export function removePane(id: string): void {
 /** Moves the line `line`, so that what is before and after it has the ratio of `before` to `after`. */
 export const resizePanes = (line: Line, before: number, after: number): void => layout(resizeAt(state.panes, line, before, after), state.focus)
 
-/** Returns the ids of the open terminals. */
-const terminalIds = (): string[] => state.panes.filter((pane) => pane.kind === 'terminal').map((pane) => pane.id)
-
-/** Asks about terminals that are running something. Returns false if the user wants to keep them. */
-export const mayCloseTerminals = (): Promise<boolean> => api.termMayClose(terminalIds())
-
 /** Folder of the pane in use, for things opened next to it. Without one, it's the root. */
 export function currentFolder(): string | undefined {
   const pane = state.panes.find((p) => p.id === state.focus)
-  if (pane?.kind === 'terminal') return pane.cwd
-  const chat = state.current ? state.convs[state.current]?.cwd : undefined
-  // A file outside the current chat's folder is about something else.
-  if (pane?.kind === 'editor') {
-    const file = pane.tabs.find((t) => t.id === pane.active)?.path
-    if (file && !(chat && file.startsWith(`${chat}/`))) return dirName(file)
-  }
-  return chat ?? state.root ?? undefined
+  const chatFolder = state.current ? state.convs[state.current]?.cwd : undefined
+
+  return (pane && typeOf(pane)?.folder(pane, chatFolder)) ?? chatFolder ?? state.root ?? undefined
 }
+
+/** Returns the id of the agent of the chat in use, if there is one. */
+export const agentInUse = (): string | undefined => (state.current ? agentOf(state.current).id : undefined)
 
 export function setShowHidden(showHidden: boolean): void {
   localStorage.setItem('hidden', showHidden ? 'yes' : 'no')
@@ -479,12 +472,12 @@ function onEvent(e: AppEvent): void {
 /**
  * Limits the sidebar to `root` and puts the panes last open there on screen, in place of the current ones.
  *
- * Chats that Claude is working in go on without a pane. Ask about terminals and unsaved edits before this.
+ * Chats that Claude is working in go on without a pane. Call `mayClosePanes` before this.
  */
 export async function openRoot(root: Root): Promise<void> {
   await rowsLoaded // before anything changes on screen, so that it changes only once
 
-  terminalIds().forEach((id) => void api.termClose(id))
+  state.panes.forEach((pane) => void typeOf(pane)?.end?.(pane))
   const saved: (PaneContent & Partial<Place>)[] = JSON.parse(localStorage.getItem(panesKey(root)) ?? '[]')
   set({ root, panes: [], focus: null, chatPane: null, current: null, palette: undefined })
 

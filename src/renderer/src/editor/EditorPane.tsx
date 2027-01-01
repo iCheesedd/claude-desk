@@ -45,7 +45,7 @@ export default function EditorPane({ pane, focused }: { pane: EditorPaneState; f
             )
           })}
         </div>
-        <button className="close-all" title="Close every file in every editor" onClick={() => void attempt(closeAllEditors)}>Close all</button>
+        <button title="Close every file in every editor" onClick={() => void attempt(closeAllEditors)}>Close all</button>
       </PaneBar>
       {tab.view === 'edit' ? <EditTab key={tab.id} tab={tab} /> : <FileTab key={tab.path} tab={tab} pane={pane.id} focused={focused} />}
     </div>

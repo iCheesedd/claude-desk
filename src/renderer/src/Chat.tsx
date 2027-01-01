@@ -3,10 +3,10 @@ import type { SessionRow } from '../../shared/types'
 import { Ask } from './Ask'
 import { useChatColour } from './chatColours'
 import { Composer } from './Composer'
-import { below, Menu, type MenuPoint } from './Menu'
+import type { MenuItem } from './Menu'
 import { PaneBar } from './PaneBar'
 import { Stripe } from './Stripe'
-import { agentInfo, api, attempt, closePane, fork, open, openTerminal, startNew, toast, toggleActivity, useStore, type Conv } from './store'
+import { agentInfo, api, attempt, fork, open, toast, toggleActivity, useStore, type Conv } from './store'
 import { Tokens } from './Usage'
 import { totalOf } from '../../shared/usage'
 import { Md, TurnView } from './Transcript'
@@ -16,7 +16,6 @@ const quote = (s: string): string => `'${s.replaceAll("'", `'\\''`)}'`
 
 function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: SessionRow; rows: SessionRow[]; forkPoint?: string; pane: string }): React.JSX.Element {
   const { agents, showActivity } = useStore()
-  const [menuAt, setMenuAt] = useState<MenuPoint | null>(null)
   const [name, setName] = useState<string | null>(null)
   const parent = rows.find((r) => r.id === row?.forkedFrom?.sessionId)
   const colour = useChatColour(conv.id, conv.cwd, rows)
@@ -25,8 +24,21 @@ function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: Sessio
     setName(null)
     if (title && title !== row?.title) void attempt(() => api.rename(conv.id, title))
   }
+  const more: MenuItem[] = [
+    { label: 'Fork beside', disabled: !row || !forkPoint, run: () => fork(conv.id, forkPoint, '', true) },
+    { label: 'Fork here', disabled: !row || !forkPoint, run: () => fork(conv.id, forkPoint) },
+    {
+      label: 'Copy resume command',
+      disabled: !row,
+      run: async () => {
+        await api.copy(`cd ${quote(conv.cwd)} && ${await api.resumeCommand(conv.id)}`)
+        toast('Copied. Paste it in a terminal to resume there.')
+      }
+    }
+  ]
+
   return (
-    <PaneBar id={pane} className="top">
+    <PaneBar id={pane} className="top" more={more}>
       <Stripe colour={colour} on="background" />
       <div className="titles">
         {name === null ? (
@@ -54,28 +66,6 @@ function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: Sessio
         </div>
       </div>
       <button aria-pressed={showActivity} title={`Everything ${agentInfo(conv.agent).name} is doing (Ctrl+J)`} onClick={toggleActivity}>Activity</button>
-      <button aria-haspopup="menu" aria-expanded={!!menuAt} title="Open something next to this, and more" onClick={(e) => setMenuAt(below(e.currentTarget))}>Split ▾</button>
-      <button className="icon" title="Close this pane (Ctrl+Shift+W). The conversation is kept." aria-label="Close pane" onClick={() => void attempt(() => closePane(pane))}>×</button>
-      {menuAt && (
-        <Menu
-          at={menuAt}
-          close={() => setMenuAt(null)}
-          items={[
-            { label: 'New conversation beside', keys: 'Ctrl+\\', run: () => startNew(conv.cwd, '', true, [], conv.agent) },
-            { label: 'Terminal beside', keys: 'Ctrl+`', run: () => openTerminal(conv.cwd) },
-            { label: 'Fork beside', disabled: !row || !forkPoint, run: () => fork(conv.id, forkPoint, '', true) },
-            { label: 'Fork here', disabled: !row || !forkPoint, run: () => fork(conv.id, forkPoint) },
-            {
-              label: 'Copy resume command',
-              disabled: !row,
-              run: async () => {
-                await api.copy(`cd ${quote(conv.cwd)} && ${await api.resumeCommand(conv.id)}`)
-                toast('Copied. Paste it in a terminal to resume there.')
-              }
-            }
-          ]}
-        />
-      )}
     </PaneBar>
   )
 }

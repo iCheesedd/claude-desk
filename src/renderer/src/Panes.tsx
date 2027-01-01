@@ -1,31 +1,18 @@
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type HTMLAttributes, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type DragEvent, type HTMLAttributes, type ReactNode } from 'react'
 import { Catch, CaughtMessage } from './Catch'
-import { Chat } from './Chat'
 import { Divider } from './Divider'
 import { arrange, landingAt, type Landing, type Line } from './layout'
 import { useDragged } from './panelDrag'
 import { SMALLEST } from './panels'
+import { typeOf } from './paneTypes'
 import { attempt, closePane, focusPane, movePaneTo, resizePanes, useStore, type Pane } from './store'
-import { TerminalPane } from './TerminalPane'
-
-// Loaded the first time you open a file.
-const EditorPane = lazy(() =>
-  import('./editor/EditorPane').catch((error) => {
-    console.error(error)
-    throw new Error('The editor could not be loaded. Claude Desk was probably updated while it was open. Quit and reopen it, and files will open again.')
-  })
-)
-
-const NAMES = { chat: 'Conversation', terminal: 'Terminal', editor: 'Editor' }
 
 /** What is inside a pane. */
-function Content({ pane, focused }: { pane: Pane; focused: boolean }): React.JSX.Element | undefined {
-  const { convs } = useStore()
+function Content({ pane, focused }: { pane: Pane; focused: boolean }): React.JSX.Element {
+  const type = typeOf(pane)
+  if (!type) throw new Error('This version of Claude Desk doesn’t know this type of panel.')
 
-  if (pane.kind === 'terminal') return <TerminalPane id={pane.id} cwd={pane.cwd} focused={focused} />
-  if (pane.kind === 'editor') return <Suspense fallback={<p className="muted pad">Opening…</p>}><EditorPane pane={pane} focused={focused} /></Suspense>
-
-  return convs[pane.conv] && <Chat conv={convs[pane.conv]} pane={pane.id} focused={focused} />
+  return <type.Content pane={pane} focused={focused} />
 }
 
 /** The line `line` between panes. Resetting it makes both sides equally large. */
@@ -68,7 +55,7 @@ function useSize(): [React.RefObject<HTMLElement | null>, { width: number; heigh
 }
 
 /**
- * The chats, terminals and editors in the middle of the window.
+ * The panes in the middle of the window.
  *
  * Moving a pane only changes its position. In the page it stays where it is, because taking it out and putting it back
  * would lose what its terminal printed and how far it was scrolled.
@@ -120,12 +107,12 @@ export function Panes({ empty }: { empty: ReactNode }): React.JSX.Element {
           className={`pane ${pane.id === focus ? 'focused' : ''} ${pane.id === moving ? 'dragged' : ''}`}
           // Tab follows the order on the screen. It is text because React would add `px` to a number.
           style={{ ...arrangement.boxes.get(pane.id), readingOrder: String(panes.indexOf(pane)) } as React.CSSProperties}
-          aria-label={NAMES[pane.kind]}
+          aria-label={typeOf(pane)?.name ?? 'Panel'}
           onPointerDownCapture={() => focusPane(pane.id)}
           onFocusCapture={() => focusPane(pane.id)}
         >
           <Catch
-            contents={pane.kind === 'chat' ? pane.conv : pane.kind === 'editor' ? pane.active : undefined}
+            contents={typeOf(pane)?.contents?.(pane)}
             instead={(error) => (
               <CaughtMessage title="This panel can’t be shown" error={error}>
                 <button onClick={() => void attempt(() => closePane(pane.id))}>Close this panel</button>

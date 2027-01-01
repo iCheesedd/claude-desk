@@ -5,8 +5,9 @@ import { FileRow, moveToTrash, NameInput } from './editor/FileRow'
 import { baseName, openFile, reviewChanges } from './editor/tabs'
 import { useChatDrop } from './chatDrag'
 import { below, Menu, type MenuItem, type MenuPoint } from './Menu'
+import { paneStarts } from './paneTypes'
 import type { Node } from './Sidebar'
-import { api, attempt, filesChanged, openTerminal, showPalette, startNew, toast } from './store'
+import { api, attempt, filesChanged, showPalette, startNew, toast } from './store'
 import { foldersIn, isOpen, setOpen, stopNaming, useTree, type Shape } from './tree'
 
 // Passed down instead of read from the store, which changes with every word Claude writes.
@@ -107,8 +108,7 @@ export function Folder({ dir, depth, ctx, mark }: { dir: string; depth: number; 
           close={() => setMenu(null)}
           items={menu.kind === 'add' ? ctx.adding(dir) : [
             ...ctx.adding(dir),
-            { label: 'New chat beside', run: () => startNew(dir, '', true) },
-            { label: 'Open terminal here', run: () => openTerminal(dir) },
+            ...paneStarts().map(({ folderLabel, open }) => ({ label: folderLabel, run: () => open(dir) })),
             { label: 'Search in this folder', run: () => showPalette({ mode: 'text', dir }) },
             { label: 'Review changes', run: () => reviewChanges(dir) },
             { label: 'Show in file manager', run: () => api.showFolder(dir) },

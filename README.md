@@ -79,8 +79,8 @@ unless you give them another. **Automatic** goes back.
 
 ## Split view, terminals and activity
 
-- **Split ▾** on a conversation opens a new conversation, a terminal or a fork next to it. In the sidebar, use ◫ or
-  Ctrl+click. The layout comes back when you restart; terminals start fresh.
+- **Split ▾** on any panel opens a new conversation or a terminal next to it, in the same folder. On a conversation it
+  can also fork. In a narrow editor the button is only ▾. In the sidebar, use ◫ or Ctrl+click. The layout comes back when you restart; terminals start fresh.
 - **Resize** any panel by dragging the line beside it: the sidebar, the panes, the activity panel, and the text and
   preview of a Markdown file. Double-click a line to go back to the normal size. The sizes are remembered.
 - **Move** any panel by dragging the bar at its top. See below.
@@ -125,7 +125,7 @@ The editor is Monaco, the one inside VS Code, so its shortcuts apply. F1 lists e
 - **Changes** compares a file with the last git commit. The button beside each change undoes it.
   **Review changes** on a folder opens every changed file this way.
 - **See change** on one of Claude's edits in a chat shows exactly what that edit did.
-- **Close all** closes every file in every editor, and asks first about unsaved edits. Ctrl+Shift+W closes one editor.
+- **Close all** closes every file in every editor, and asks first about unsaved edits. × or Ctrl+Shift+W closes one editor.
 - **Ctrl+L** puts the selected lines in the chat's message box.
 - Only text files can be opened. For others, such as images and videos, the panel says that they aren't supported.
 - If Claude changes a file you have open, the editor updates. If you have unsaved edits, it asks and overwrites nothing.
@@ -207,12 +207,24 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
 - `src/renderer/src/chatColours.ts`, `Stripe.tsx`: the colour of each chat
 - `src/renderer/src/chatDrag.ts`: dragging a conversation to another folder
 - `src/renderer/src/layout.ts`: where each panel stands, and what changes when one is moved or resized
-- `src/renderer/src/Panes.tsx`, `PaneBar.tsx`: the panels in the middle, and the bar that moves one
+- `src/renderer/src/paneTypes.tsx`: what is special about chats, terminals and editors
+- `src/renderer/src/Panes.tsx`, `PaneBar.tsx`: the panels in the middle, and the bar that moves, splits and closes one
 - `src/renderer/src/Catch.tsx`: keeps an error in one panel from taking the window down
 - `src/renderer/src/panels.ts`: the widths and sides of the sidebar and activity panel
 - `src/renderer/src/Handle.tsx`, `panelDrag.ts`: dragging a panel by its bar
 - `src/renderer/src/store.ts`: interface state
 - `src/renderer/src/turns.ts`: groups messages into turns and finds branch points
+
+## Adding a panel type
+
+Chats, terminals and editors are types of panel. To add another:
+
+1. Describe what to save for it in `PaneContent`, in `store.ts`. This is what comes back after a restart, so keep it small.
+2. Write a component that draws it. Begin with a `PaneBar`, and put a `PaneTitle` or anything else inside.
+3. Define it in `PANE_TYPES`, in `paneTypes.tsx`. The comments there explain each part, and `npm run typecheck` says what is missing.
+
+Moving, resizing, Split, closing and coming back after a restart then work without more code. With a `start`, the type is
+also listed in the Split menu and in the menu of each folder. Otherwise, open it with `addPane`. Shortcuts are in `Sidebar.tsx`.
 
 ## Adding an agent
 

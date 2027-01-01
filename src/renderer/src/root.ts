@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { baseName, mayCloseEditors } from './editor/tabs'
-import { api, getState, mayCloseTerminals, openRoot, type Root } from './store'
+import { baseName } from './editor/tabs'
+import { mayClosePanes } from './paneTypes'
+import { api, getState, openRoot, type Root } from './store'
 import { isInside, setOpen } from './tree'
 
 // The folder the sidebar is limited to. It's chosen every time the app opens, and lasts until it quits.
@@ -58,8 +59,7 @@ async function switchTo(root: Root): Promise<void> {
   if (root === getState().root) return // such as after a double click
   if (root && !(await api.isFolder(root))) throw new Error(`The folder ${root} no longer exists.`)
 
-  // Terminals first: once the files are answered for, their unsaved edits are let go.
-  if (!(await mayCloseTerminals()) || !(await mayCloseEditors())) return
+  if (!(await mayClosePanes(getState().panes))) return
 
   if (root) {
     saveRecentRoots([root, ...recentRoots.filter((recent) => recent !== root)])
