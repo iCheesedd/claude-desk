@@ -519,7 +519,13 @@ function loadCapabilities(agent: AgentInfo): void {
 /** Ends when the list of chats is there for the first time. Reading many chats can take a moment. */
 let rowsLoaded: Promise<void> = Promise.resolve()
 
+let hasStarted = false
+
+/** Starts listening to the main process, and loads what the window needs. Only the first call does, because the window can be drawn anew. */
 export function init(): void {
+  if (hasStarted) return
+  hasStarted = true
+
   api.onEvent(onEvent)
   window.addEventListener('focus', filesChanged)
   rowsLoaded = attempt(async () => {

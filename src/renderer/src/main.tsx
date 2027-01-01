@@ -2,6 +2,7 @@ import { useEffect, useState, type DragEvent, type HTMLAttributes } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ActivityPanel } from './Activity'
 import { showColours } from './appearance'
+import { Catch, CaughtMessage } from './Catch'
 import { Divider } from './Divider'
 import { Palette } from './editor/Palette'
 import { baseName } from './editor/tabs'
@@ -121,5 +122,19 @@ function App(): React.JSX.Element {
   )
 }
 
+/** The app, with a message in place of a blank window if something outside the panels goes wrong. */
+const safeApp = (
+  <Catch
+    instead={(error, again) => (
+      <CaughtMessage title="Something went wrong in this window" error={error}>
+        <p className="muted">Your chats go on in the background, and nothing in them is lost.</p>
+        <button className="primary" onClick={again}>Show the window again</button>
+      </CaughtMessage>
+    )}
+  >
+    <App />
+  </Catch>
+)
+
 // The user's own colours go on first, so that the app never appears in the wrong ones.
-void attempt(async () => showColours(await api.settings())).then(() => createRoot(document.getElementById('root')!).render(<App />))
+void attempt(async () => showColours(await api.settings())).then(() => createRoot(document.getElementById('root')!).render(safeApp))

@@ -18,6 +18,9 @@
 /* The text gets its share of what the 7px divider leaves, and the preview takes the rest. */
 .editor-body:has(> .divider) > :first-child { flex: 0 0 calc((100% - 7px) * var(--text-share)); }
 .editor-message { margin: auto; text-align: center; }
+.unsupported { max-width: 480px; overflow-wrap: anywhere; }
+.unsupported h2 { margin: 0 0 6px; font-size: 16px; color: var(--text); }
+.unsupported p { margin: 0; }
 .preview { overflow-y: auto; padding: 14px 22px 40px; }
 .preview:only-child { padding-inline: max(22px, calc(50% - 390px)); }
 .preview img { max-width: 100%; }

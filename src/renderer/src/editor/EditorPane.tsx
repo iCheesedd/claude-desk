@@ -52,6 +52,26 @@ export default function EditorPane({ pane, focused }: { pane: EditorPaneState; f
   )
 }
 
+/** Plain words for the reasons the computer gives when a file can't be read at all. */
+const UNREADABLE: Record<string, string> = {
+  ENOENT: 'doesn’t exist any more, or is a link to something that doesn’t',
+  EACCES: 'belongs to someone else, or you aren’t allowed to read it',
+  EPERM: 'belongs to someone else, or you aren’t allowed to read it'
+}
+
+/** Says why the file at `path` isn't shown, based on the `error` from reading it. */
+function Unsupported({ path, error }: { path: string; error: string }): React.JSX.Element {
+  const code = error.match(/^(E[A-Z]+):/)?.[1]
+  const reason = code && UNREADABLE[code] ? `${baseName(path)} ${UNREADABLE[code]}.` : error
+
+  return (
+    <div className="muted pad editor-message unsupported" role="status">
+      <h2>{code ? 'This file can’t be opened' : 'This file is not supported'}</h2>
+      <p>{reason}</p>
+    </div>
+  )
+}
+
 function FileTab({ tab, pane, focused }: { tab: EditorTab; pane: string; focused: boolean }): React.JSX.Element {
   const { filesTick } = useStore()
   const [error, setError] = useState<string>()
@@ -77,7 +97,7 @@ function FileTab({ tab, pane, focused }: { tab: EditorTab; pane: string; focused
     }
   }, [tab.path, filesTick])
 
-  if (error) return <p className="muted pad editor-message">{error}</p>
+  if (error) return <Unsupported path={tab.path} error={error} />
   if (!doc) return <p className="muted pad editor-message">Opening…</p>
 
   const language = doc.model.getLanguageId()

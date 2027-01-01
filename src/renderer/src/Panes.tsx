@@ -1,14 +1,20 @@
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type HTMLAttributes, type ReactNode } from 'react'
+import { Catch, CaughtMessage } from './Catch'
 import { Chat } from './Chat'
 import { Divider } from './Divider'
 import { arrange, landingAt, type Landing, type Line } from './layout'
 import { useDragged } from './panelDrag'
 import { SMALLEST } from './panels'
-import { focusPane, movePaneTo, resizePanes, useStore, type Pane } from './store'
+import { attempt, closePane, focusPane, movePaneTo, resizePanes, useStore, type Pane } from './store'
 import { TerminalPane } from './TerminalPane'
 
 // Loaded the first time you open a file.
-const EditorPane = lazy(() => import('./editor/EditorPane'))
+const EditorPane = lazy(() =>
+  import('./editor/EditorPane').catch((error) => {
+    console.error(error)
+    throw new Error('The editor could not be loaded. Claude Desk was probably updated while it was open. Quit and reopen it, and files will open again.')
+  })
+)
 
 const NAMES = { chat: 'Conversation', terminal: 'Terminal', editor: 'Editor' }
 
@@ -118,7 +124,16 @@ export function Panes({ empty }: { empty: ReactNode }): React.JSX.Element {
           onPointerDownCapture={() => focusPane(pane.id)}
           onFocusCapture={() => focusPane(pane.id)}
         >
-          <Content pane={pane} focused={pane.id === focus} />
+          <Catch
+            contents={pane.kind === 'chat' ? pane.conv : pane.kind === 'editor' ? pane.active : undefined}
+            instead={(error) => (
+              <CaughtMessage title="This panel can’t be shown" error={error}>
+                <button onClick={() => void attempt(() => closePane(pane.id))}>Close this panel</button>
+              </CaughtMessage>
+            )}
+          >
+            <Content pane={pane} focused={pane.id === focus} />
+          </Catch>
         </section>
       ))}
       {arrangement.lines.map((line) => <PaneDivider key={`${line.before} ${line.after}`} line={line} />)}

@@ -10,6 +10,7 @@ with OpenAI's Codex. It uses the login, settings and conversations you already h
 
 To start it from your app menu or dock instead, run `npm run install-launcher` once. The launcher opens
 the last build, so after changing the code run `npm run build`.
+Quit and reopen the app after that: one that was open keeps running the old code, and may not find its editor any more.
 
 `npm run dev` reloads the interface as you edit it. `npm run typecheck` checks types.
 
@@ -126,6 +127,7 @@ The editor is Monaco, the one inside VS Code, so its shortcuts apply. F1 lists e
 - **See change** on one of Claude's edits in a chat shows exactly what that edit did.
 - **Close all** closes every file in every editor, and asks first about unsaved edits. Ctrl+Shift+W closes one editor.
 - **Ctrl+L** puts the selected lines in the chat's message box.
+- Only text files can be opened. For others, such as images and videos, the panel says that they aren't supported.
 - If Claude changes a file you have open, the editor updates. If you have unsaved edits, it asks and overwrites nothing.
 
 Python and TypeScript have completion, errors, go to definition, find references and rename through language servers.
@@ -206,6 +208,7 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
 - `src/renderer/src/chatDrag.ts`: dragging a conversation to another folder
 - `src/renderer/src/layout.ts`: where each panel stands, and what changes when one is moved or resized
 - `src/renderer/src/Panes.tsx`, `PaneBar.tsx`: the panels in the middle, and the bar that moves one
+- `src/renderer/src/Catch.tsx`: keeps an error in one panel from taking the window down
 - `src/renderer/src/panels.ts`: the widths and sides of the sidebar and activity panel
 - `src/renderer/src/Handle.tsx`, `panelDrag.ts`: dragging a panel by its bar
 - `src/renderer/src/store.ts`: interface state
