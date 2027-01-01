@@ -21,6 +21,13 @@ export const NORMAL_COLOURS: Record<'light' | 'dark', Colours> = {
 /** How many gigabytes each chat can be limited to. 0 is no limit. */
 export const CHAT_MEMORY_CHOICES = [2, 4, 8, 16, 0]
 
+/** A command of the user's that makes an HTML page about the folder it runs in. It writes the page to `$PAGE`. */
+export interface PageCommand {
+  /** What the menus call it. No two have the same name. */
+  name: string
+  command: string
+}
+
 /** Everything the user can change in the Settings window. */
 export interface Settings {
   style: Style
@@ -32,9 +39,10 @@ export interface Settings {
   newChatAgent?: string
   /** One of `CHAT_MEMORY_CHOICES`. */
   chatMemory: number
+  pageCommands: PageCommand[]
 }
 
-export const NORMAL_SETTINGS: Settings = { style: 'system', chatMemory: 4 }
+export const NORMAL_SETTINGS: Settings = { style: 'system', chatMemory: 4, pageCommands: [] }
 
 const DARK_BELOW = 128
 

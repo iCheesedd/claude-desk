@@ -9,6 +9,7 @@ import { createCodex, isCodexInstalled } from './agents/codex'
 import { createEditor } from './editor'
 import { keepLauncherIconInStyle } from './launcher'
 import { canLimitMemory } from './memory'
+import { PAGE_ADDRESS, Pages } from './pages'
 import { processesFor } from './processes'
 import { applySettings, firstWindowColour, readSettings, saveSettings } from './settings'
 import { Terminals } from './terminals'
@@ -23,6 +24,7 @@ const emit = (e: AppEvent): void => {
 }
 const agents = new Agents(emit, [createClaude, ...(isCodexInstalled() ? [createCodex] : [])])
 const terminals = new Terminals(emit)
+const pages = new Pages()
 const editor = createEditor(emit, () => win!)
 
 const processes = (): Promise<Record<string, Proc[]>> => processesFor(agents.all)
@@ -44,6 +46,7 @@ const api: Omit<Api, 'onEvent'> = {
   settings: async () => readSettings(),
   saveSettings: async (settings) => saveSettings(settings),
   canLimitMemory,
+  openPage: (source) => pages.open(source),
   copy: async (text) => clipboard.writeText(text),
   clipboard: async () => clipboard.readText(),
   processes,
@@ -124,6 +127,14 @@ function createWindow(): void {
     e.preventDefault()
     openOutside(e.url)
   })
+  win.webContents.on('will-frame-navigate', (event) => {
+    // Only for the frame of a page panel. What a page has in frames of its own is part of the page.
+    const isPagePanel = event.frame?.parent && !event.frame.parent.parent
+    if (!isPagePanel || event.url.startsWith(PAGE_ADDRESS)) return
+
+    event.preventDefault()
+    openOutside(event.url)
+  })
   win.on('close', (e) => {
     const unsaved = editor.unsaved()
     const busy = agents.busy()
@@ -168,6 +179,7 @@ if (!app.requestSingleInstanceLock()) {
     applySettings(readSettings())
     void canLimitMemory() // so that the first message doesn't wait for it
     keepLauncherIconInStyle()
+    pages.serve()
     createWindow()
     win!.setMenuBarVisibility(false)
     watchSessions()
@@ -179,6 +191,7 @@ if (!app.requestSingleInstanceLock()) {
     e.preventDefault()
     const agentsClosed = agents.close()
     terminals.closeAll()
+    pages.close()
     editor.close()
     void agentsClosed.finally(() => {
       cleanedUp = true

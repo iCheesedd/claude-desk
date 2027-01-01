@@ -16,15 +16,15 @@ export interface ShellRun {
   stop(): void
 }
 
-/** Run a command in the user's own shell, with their aliases and PATH. It gets the same memory limit as a chat. */
-export function runShell(command: string, cwd: string, onOutput: (soFar: string) => void): ShellRun {
+/** Run a command in the user's own shell, with their aliases and PATH, and `variables` besides. It gets the same memory limit as a chat. */
+export function runShell(command: string, cwd: string, onOutput: (soFar: string) => void, variables: Record<string, string> = {}): ShellRun {
   let lackOfMemory = ''
   const group = new MemoryGroup({ onStopped: (reason) => (lackOfMemory = reason) })
   const child = spawn(...group.wrap(process.env.SHELL || '/bin/bash', ['-ic', command]), {
     cwd,
     detached: true, // its own process group, so stopping it also stops what it started
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, PAGER: 'cat', GIT_PAGER: 'cat', TERM: 'dumb' }
+    env: { ...process.env, PAGER: 'cat', GIT_PAGER: 'cat', TERM: 'dumb', ...variables }
   })
   group.watch(child)
   let output = ''

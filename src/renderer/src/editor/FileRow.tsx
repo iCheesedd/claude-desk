@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Entry } from '../../../shared/editor'
 import { below, Menu, type MenuPoint } from '../Menu'
-import { api, attempt, filesChanged, toast } from '../store'
+import { api, attempt, filesChanged, toast, openPage } from '../store'
 import { baseName, closePath, dirName, openFile } from './tabs'
 
 /** Type a name in place. Enter accepts, Escape or clicking away gives up. */
@@ -26,6 +26,9 @@ export function NameInput({ initial = '', label, done }: { initial?: string; lab
     />
   )
 }
+
+/** Files that can also be shown as a page. */
+const IS_PAGE = /\.html?$/i
 
 export async function moveToTrash(path: string): Promise<void> {
   if (!(await closePath(path))) return
@@ -78,6 +81,7 @@ export function FileRow({ entry, indent, active }: { entry: Entry; indent: numbe
           items={[
             { label: 'Open', run: () => openFile(path) },
             { label: 'Open beside', run: () => openFile(path, { beside: true }) },
+            ...(IS_PAGE.test(path) ? [{ label: 'Open as page', run: () => openPage({ file: path }) }] : []),
             { label: 'See changes', disabled: !mark, run: () => openFile(path, { view: 'changes' }) },
             { label: 'Rename', run: () => setNaming(true) },
             { label: 'Move to trash', run: () => moveToTrash(path) },

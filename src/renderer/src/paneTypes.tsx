@@ -1,7 +1,8 @@
 import { lazy, Suspense, type ComponentType } from 'react'
 import { Chat } from './Chat'
 import { dirName, mayCloseEditors } from './editor/tabs'
-import { api, getState, openTerminal, startNew, useStore, type Pane, type PaneContent } from './store'
+import { PagePane } from './PagePane'
+import { api, getState, openPage, openTerminal, startNew, useStore, type Pane, type PaneContent } from './store'
 import { TerminalPane } from './TerminalPane'
 
 // What is special about each type of pane. Moving, resizing, splitting, closing and saving are the same for all of them.
@@ -40,8 +41,8 @@ export interface PaneType<SomeKind extends Kind> {
   end?: (pane: PaneOf<SomeKind>) => Promise<void>
   /** Added to the explanation of the close button. */
   closeNote?: string
-  /** Missing if a pane of this type needs more than a folder to start. */
-  start?: PaneStart
+  /** Returns the ways to start a pane of this type in a folder. Missing if it needs more than a folder. */
+  starts?: () => PaneStart[]
 }
 
 // Loaded the first time you open a file.
@@ -59,9 +60,8 @@ function ChatContent({ pane, focused }: { pane: PaneOf<'chat'>; focused: boolean
   return convs[pane.conv] && <Chat conv={convs[pane.conv]} pane={pane.id} focused={focused} />
 }
 
-/** Returns the folder of the open file, or of the chat in use if the file is inside that. */
-function editorFolder(pane: PaneOf<'editor'>, chatFolder?: string): string | undefined {
-  const file = pane.tabs.find((tab) => tab.id === pane.active)?.path
+/** Returns the folder of `file`, or of the chat in use if the file is inside that. */
+function folderOfFile(file?: string, chatFolder?: string): string | undefined {
   const isInChatFolder = chatFolder && file?.startsWith(`${chatFolder}/`)
 
   // A file outside the current chat's folder is about something else.
@@ -81,12 +81,14 @@ const PANE_TYPES: { [SomeKind in Kind]: PaneType<SomeKind> } = {
     folder: (pane) => getState().convs[pane.conv]?.cwd,
     contents: (pane) => pane.conv,
     closeNote: 'The conversation is kept.',
-    start: {
-      besideLabel: 'New conversation beside',
-      folderLabel: 'New chat beside',
-      keys: 'Ctrl+\\',
-      open: (folder, agent) => startNew(folder, '', true, [], agent)
-    }
+    starts: () => [
+      {
+        besideLabel: 'New conversation beside',
+        folderLabel: 'New chat beside',
+        keys: 'Ctrl+\\',
+        open: (folder, agent) => startNew(folder, '', true, [], agent)
+      }
+    ]
   },
   terminal: {
     name: 'Terminal',
@@ -94,12 +96,23 @@ const PANE_TYPES: { [SomeKind in Kind]: PaneType<SomeKind> } = {
     folder: (pane) => pane.cwd,
     mayClose: (panes) => api.termMayClose(panes.map((pane) => pane.id)),
     end: (pane) => api.termClose(pane.id),
-    start: { besideLabel: 'Terminal beside', folderLabel: 'Open terminal here', keys: 'Ctrl+`', open: (folder) => openTerminal(folder) }
+    starts: () => [{ besideLabel: 'Terminal beside', folderLabel: 'Open terminal here', keys: 'Ctrl+`', open: (folder) => openTerminal(folder) }]
+  },
+  page: {
+    name: 'Page',
+    Content: ({ pane }) => <PagePane id={pane.id} source={pane.source} />,
+    folder: ({ source }, chatFolder) => ('file' in source ? folderOfFile(source.file, chatFolder) : source.folder),
+    starts: () =>
+      getState().pageCommands.map(({ name }) => ({
+        besideLabel: `${name} beside`,
+        folderLabel: `Open ${name} here`,
+        open: (folder) => openPage({ command: name, folder })
+      }))
   },
   editor: {
     name: 'Editor',
     Content: ({ pane, focused }) => <Suspense fallback={<p className="muted pad">Opening…</p>}><EditorPane pane={pane} focused={focused} /></Suspense>,
-    folder: editorFolder,
+    folder: (pane, chatFolder) => folderOfFile(pane.tabs.find((tab) => tab.id === pane.active)?.path, chatFolder),
     contents: (pane) => pane.active,
     mayClose: (panes) => mayCloseEditors(panes)
   }
@@ -108,8 +121,8 @@ const PANE_TYPES: { [SomeKind in Kind]: PaneType<SomeKind> } = {
 /** Returns the definition for `pane`, or nothing if another version of the app saved a type that this one doesn't have. */
 export const typeOf = (pane: Pane): PaneType<Kind> | undefined => PANE_TYPES[pane.kind] as PaneType<Kind> | undefined
 
-/** Returns how to start each type of pane that only needs a folder. */
-export const paneStarts = (): PaneStart[] => Object.values(PANE_TYPES).flatMap(({ start }) => start ?? [])
+/** Returns every way to start a pane that only needs a folder. */
+export const paneStarts = (): PaneStart[] => Object.values(PANE_TYPES).flatMap(({ starts }) => starts?.() ?? [])
 
 /** Asks about what would be lost by closing `panes`, one type at a time. Returns false if the user wants to keep them. */
 export async function mayClosePanes(panes: Pane[]): Promise<boolean> {

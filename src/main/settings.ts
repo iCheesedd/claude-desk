@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { app, nativeTheme } from 'electron'
 import { setChatMemory } from './memory'
-import { CHAT_MEMORY_CHOICES, isDarkColour, NORMAL_COLOURS, NORMAL_SETTINGS, STYLES, type Colours, type Settings } from '../shared/settings'
+import { CHAT_MEMORY_CHOICES, isDarkColour, NORMAL_COLOURS, NORMAL_SETTINGS, STYLES, type Colours, type PageCommand, type Settings } from '../shared/settings'
 
 const settingsFile = (): string => path.join(app.getPath('userData'), 'settings.json')
 
@@ -12,6 +12,14 @@ function readColours(saved: Partial<Colours> | undefined): Colours | undefined {
   const isComplete = names.every((name) => /^#[0-9a-f]{6}$/i.test(String(saved?.[name])))
 
   return isComplete ? (saved as Colours) : undefined
+}
+
+/** Returns the commands in `saved` that have a name of their own and something to run. */
+function readPageCommands(saved: unknown): PageCommand[] {
+  const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
+  const complete = (Array.isArray(saved) ? saved : []).filter((one): one is PageCommand => isText(one?.name) && isText(one?.command))
+
+  return complete.filter(({ name }, index) => complete.findIndex((other) => other.name === name) === index).map(({ name, command }) => ({ name, command }))
 }
 
 /** Returns the saved settings, with the normal value for any that are missing or damaged. */
@@ -32,7 +40,8 @@ export function readSettings(): Settings {
     colours,
     startedFrom: saved?.startedFrom === 'light' || saved?.startedFrom === 'dark' ? saved.startedFrom : undefined,
     newChatAgent: typeof saved?.newChatAgent === 'string' ? saved.newChatAgent : undefined,
-    chatMemory: CHAT_MEMORY_CHOICES.find((choice) => choice === saved?.chatMemory) ?? NORMAL_SETTINGS.chatMemory
+    chatMemory: CHAT_MEMORY_CHOICES.find((choice) => choice === saved?.chatMemory) ?? NORMAL_SETTINGS.chatMemory,
+    pageCommands: readPageCommands(saved?.pageCommands)
   }
 }
 

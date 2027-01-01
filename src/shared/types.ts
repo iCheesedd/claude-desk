@@ -173,6 +173,9 @@ export type AppEvent =
   | { kind: 'ask'; ask: PermissionAsk }
   | { kind: 'ask-closed'; sessionId: string; requestId: string }
 
+/** Where a page comes from: an HTML file, or one of the commands in Settings, by its name, run in `folder`. */
+export type PageSource = { file: string } | { command: string; folder: string }
+
 export interface Api extends EditorApi {
   /** The agents to choose from. */
   agents(): Promise<AgentInfo[]>
@@ -199,6 +202,8 @@ export interface Api extends EditorApi {
   reply(sessionId: string, requestId: string, reply: PermissionReply): Promise<void>
   settings(): Promise<Settings>
   saveSettings(settings: Settings): Promise<void>
+  /** Returns the address at which the page from `source` can be loaded in a frame, after making it if a command does that. */
+  openPage(source: PageSource): Promise<string>
   /** Whether the memory of chats can be limited on this computer. */
   canLimitMemory(): Promise<boolean>
   copy(text: string): Promise<void>

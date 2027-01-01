@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { CHAT_MEMORY_CHOICES, NORMAL_COLOURS, type Colours, type Settings, type Style } from '../../shared/settings'
 import { isDark, showColours } from './appearance'
-import { api, attempt, newChatAgent, setNewChatAgent, useStore } from './store'
+import { PageCommands } from './PageCommands'
+import { api, attempt, newChatAgent, setNewChatAgent, setPageCommands, useStore } from './store'
 
 const STYLE_CHOICES: { value: Style; label: string; note?: string }[] = [
   { value: 'light', label: 'Light' },
@@ -130,6 +131,13 @@ export function SettingsWindow({ close }: { close: () => void }): React.JSX.Elem
           <p className="muted small">Limits for chats aren’t available on this computer. They need Linux with systemd.</p>
         )}
       </fieldset>
+      <PageCommands
+        commands={settings.pageCommands}
+        onChange={(pageCommands) => {
+          setPageCommands(pageCommands)
+          change({ pageCommands })
+        }}
+      />
     </dialog>
   )
 }

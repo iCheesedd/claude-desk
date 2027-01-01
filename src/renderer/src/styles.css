@@ -124,13 +124,21 @@ main { order: 5; }
 .usage-total { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .usage-total:hover, .settings-button:hover { color: var(--text); text-decoration: underline; }
 .usage { width: min(820px, 92vw); max-height: 80vh; margin: auto; padding: 14px 18px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 40px rgb(0 0 0 / 0.3); }
-.settings { width: min(380px, 92vw); }
-.settings fieldset { margin: 0; padding: 0; border: 0; }
-.settings fieldset + fieldset { flex: none; margin-top: 14px; }
+/* The window scrolls as a whole, with its title in view. */
+.settings { width: min(380px, 92vw); overflow-y: auto; }
+.settings > header { position: sticky; top: -14px; z-index: 1; background: var(--raised); }
+.settings fieldset { flex: none; min-width: 0; margin: 0; padding: 0; border: 0; }
+.settings fieldset + fieldset { margin-top: 14px; }
 .settings legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
 .settings label { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; }
-.settings fieldset { min-height: 0; overflow-y: auto; }
 .settings fieldset p { margin: 2px 0 0; }
+.page-commands ul { margin: 6px 0; padding: 0; list-style: none; }
+.page-commands li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.page-commands li span { flex: 1; min-width: 0; }
+.page-commands code { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-commands form { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin: 8px 2px 4px; }
+.page-commands form input:first-child { grid-column: 1 / -1; }
+.page-commands form input { min-width: 0; }
 .settings .colours { margin-left: 5px; padding-left: 16px; border-left: 1px solid var(--line); }
 .settings .colours label { align-items: center; }
 .settings .colours input { flex: none; width: 44px; height: 26px; padding: 2px; cursor: pointer; }
@@ -169,9 +177,13 @@ main.moving > * { pointer-events: none; }
 .term-host { flex: 1; min-height: 0; margin: 8px 0 6px 10px; overflow: hidden; }
 .term-host .xterm { height: 100%; }
 .term-host .xterm-viewport { background-color: transparent !important; }
-.caught { margin: auto; max-width: 480px; padding: 24px; text-align: center; overflow-wrap: anywhere; }
+/* Pages that set no colours count on a plain background, light or dark like the page itself. */
+.page { flex: 1; min-height: 0; width: 100%; border: 0; background: light-dark(#fff, #121212); }
+/* Or the page would take the mouse while a line is dragged across it. */
+body:has(.divider:active) .page { pointer-events: none; }
+.caught { margin: auto; max-width: 480px; padding: 24px; text-align: center; overflow: auto; overflow-wrap: anywhere; }
 .caught h2 { margin: 0 0 6px; font-size: 16px; }
-.caught p { margin: 0 0 14px; }
+.caught p { margin: 0 0 14px; white-space: pre-wrap; }
 .welcome { margin: auto; text-align: center; }
 .start { height: 100vh; padding: 24px; overflow-y: auto; }
 .start-choices { width: min(480px, 100%); margin: auto; }

@@ -100,6 +100,21 @@ the folder name at its top, and the activity panel by its title.
 You can also right-click any of these bars and choose where the panel goes. The arrangement is remembered: the panels in
 the middle for each root, and the sides for the whole app.
 
+### Pages
+
+A panel can show an HTML page, such as a report or a diagram. Choose **Open as page** in the menu of an `.html` file in the
+sidebar. ↻ loads it again after it has changed.
+
+A command can also make the page. Add it in Settings, under **Pages from commands**, with a name for the menus. It is then
+listed under **Split ▾** and in the menu of every folder, runs in the folder of that chat or panel, and has a minute to
+write its page to the file `$PAGE`. For example, this shows the kgraph
+map of a project:
+
+    kgraph export html --out "$PAGE"
+
+Scripts in a page work, but it can't reach the app, your chats, or files outside its own folder. Web links open in your
+browser. The app's shortcuts don't work while you are typing or clicking in a page.
+
 ## Images
 
 Paste an image into the message box with Ctrl+V, or drag image files onto it. PNG, JPEG, GIF and WebP work, up to 10 in
@@ -204,10 +219,11 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
 - `src/main/memory.ts`: the memory limits of chats, what happens when one is reached, and what keeps terminals apart
 - `src/main/processes.ts`: the processes behind each conversation
 - `src/main/terminals.ts`: terminal panes
+- `src/main/pages.ts`, `src/renderer/src/PagePane.tsx`: HTML pages, and the commands that make them
 - `src/renderer/src/chatColours.ts`, `Stripe.tsx`: the colour of each chat
 - `src/renderer/src/chatDrag.ts`: dragging a conversation to another folder
 - `src/renderer/src/layout.ts`: where each panel stands, and what changes when one is moved or resized
-- `src/renderer/src/paneTypes.tsx`: what is special about chats, terminals and editors
+- `src/renderer/src/paneTypes.tsx`: what is special about chats, terminals, pages and editors
 - `src/renderer/src/Panes.tsx`, `PaneBar.tsx`: the panels in the middle, and the bar that moves, splits and closes one
 - `src/renderer/src/Catch.tsx`: keeps an error in one panel from taking the window down
 - `src/renderer/src/panels.ts`: the widths and sides of the sidebar and activity panel
@@ -217,13 +233,13 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
 
 ## Adding a panel type
 
-Chats, terminals and editors are types of panel. To add another:
+Chats, terminals, pages and editors are types of panel. To add another:
 
 1. Describe what to save for it in `PaneContent`, in `store.ts`. This is what comes back after a restart, so keep it small.
 2. Write a component that draws it. Begin with a `PaneBar`, and put a `PaneTitle` or anything else inside.
 3. Define it in `PANE_TYPES`, in `paneTypes.tsx`. The comments there explain each part, and `npm run typecheck` says what is missing.
 
-Moving, resizing, Split, closing and coming back after a restart then work without more code. With a `start`, the type is
+Moving, resizing, Split, closing and coming back after a restart then work without more code. With `starts`, the type is
 also listed in the Split menu and in the menu of each folder. Otherwise, open it with `addPane`. Shortcuts are in `Sidebar.tsx`.
 
 ## Adding an agent

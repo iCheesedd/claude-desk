@@ -4,7 +4,8 @@ import { addColumn, movePane, newColumnSize, resizeAt, type Line, type Place, ty
 import { mayClosePanes, typeOf } from './paneTypes'
 import { isInRoot } from './root'
 import { formatShell, parseShell } from '../../shared/shell'
-import type { Activity, AgentInfo, Api, AppEvent, Capabilities, ImageBlock, Msg, PermissionAsk, SessionRow } from '../../shared/types'
+import type { PageCommand } from '../../shared/settings'
+import type { Activity, AgentInfo, Api, AppEvent, Capabilities, ImageBlock, Msg, PageSource, PermissionAsk, SessionRow } from '../../shared/types'
 
 declare global {
   interface Window {
@@ -61,6 +62,7 @@ export interface PaletteState {
 export type PaneContent =
   | { kind: 'chat'; conv: string }
   | { kind: 'terminal'; cwd: string }
+  | { kind: 'page'; source: PageSource }
   | { kind: 'editor'; tabs: EditorTab[]; active: string }
 
 export type Pane = Place & PaneContent
@@ -93,12 +95,14 @@ interface State {
   caps: Record<string, Capabilities>
   /** The agent the user chose for new chats, if any. It may no longer be installed. */
   chosenAgent?: string
+  /** The commands that make pages, from Settings. */
+  pageCommands: PageCommand[]
   toast?: string
 }
 
 let state: State = {
   rows: [], convs: {}, panes: [], focus: null, chatPane: null, current: null,
-  activity: {}, showActivity: localStorage.getItem('activity') === 'yes', showHidden: localStorage.getItem('hidden') === 'yes', filesTick: 0, composeTick: 0, agents: [], caps: {}
+  activity: {}, showActivity: localStorage.getItem('activity') === 'yes', showHidden: localStorage.getItem('hidden') === 'yes', filesTick: 0, composeTick: 0, agents: [], caps: {}, pageCommands: []
 }
 const listeners = new Set<() => void>()
 const set = (patch: Partial<State>): void => {
@@ -137,7 +141,8 @@ const newConv = (id: string, agent: string, cwd: string, extra: Partial<Conv> = 
   ...extra
 })
 
-const errorText = (e: unknown): string =>
+/** Returns what to tell the user about the error `e`. */
+export const errorText = (e: unknown): string =>
   (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '\w+': (Error: )?/, '')
 
 /** Run something the user asked for; if it fails, say so. */
@@ -266,6 +271,12 @@ export function askClaude(text: (cwd: string) => string, folder: string): void {
   if (state.chatPane) focusPane(state.chatPane)
   set({ composeTick: state.composeTick + 1 })
 }
+
+/** Opens the page from `source` beside the pane in use. */
+export const openPage = (source: PageSource): void => addPane({ kind: 'page', source })
+
+/** Lists `pageCommands` in the menus from now on. */
+export const setPageCommands = (pageCommands: PageCommand[]): void => set({ pageCommands })
 
 export const openTerminal = (cwd: string): void => addPane({ kind: 'terminal', cwd })
 
@@ -523,7 +534,7 @@ export function init(): void {
   window.addEventListener('focus', filesChanged)
   rowsLoaded = attempt(async () => {
     const [agents, settings] = await Promise.all([api.agents(), api.settings()])
-    set({ agents, chosenAgent: settings.newChatAgent })
+    set({ agents, chosenAgent: settings.newChatAgent, pageCommands: settings.pageCommands })
     state.agents.forEach(loadCapabilities)
     await refresh()
   })

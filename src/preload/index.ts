@@ -3,7 +3,7 @@ import type { Api, AppEvent } from '../shared/types'
 
 const methods = [
   'agents', 'listSessions', 'transcript', 'fork', 'rename', 'archive', 'moveChat', 'resumeCommand', 'pickFolder', 'isFolder', 'showFolder', 'capabilities',
-  'send', 'interrupt', 'setMode', 'setModel', 'reply', 'copy', 'clipboard', 'settings', 'saveSettings', 'canLimitMemory',
+  'send', 'interrupt', 'setMode', 'setModel', 'reply', 'copy', 'clipboard', 'settings', 'saveSettings', 'canLimitMemory', 'openPage',
   'stopTask', 'taskOutput', 'processes', 'endProcess',
   'termOpen', 'termWrite', 'termDrawn', 'termResize', 'termMayClose', 'termClose',
   'listFolder', 'readFile', 'writeFile', 'createFile', 'createFolder', 'renamePath', 'trash', 'watchFiles',
