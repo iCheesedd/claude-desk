@@ -5,8 +5,8 @@ import { openFile } from './editor/tabs'
 import { toolSummary } from '../../shared/tools'
 import type { Block, SessionRow } from '../../shared/types'
 import { ImageRow } from './ImageRow'
-import { agentOf, api, attempt, fork, open, startNew } from './store'
-import { blocks, lastSaved, readUserText, type Turn } from './turns'
+import { api, attempt, open } from './store'
+import { blocks, readUserText, type Turn } from './turns'
 
 const plugins = [remarkGfm]
 export const Md = memo(({ text }: { text: string }) => (
@@ -83,27 +83,18 @@ function Tool({ use, result, active, convId }: { use: Block; result?: Block; act
 
 interface TurnProps {
   turn: Turn
-  previous?: Turn
   convId: string
-  cwd: string
   active: boolean
   branches?: SessionRow[]
 }
 
 export const TurnView = memo(
-  ({ turn, previous, convId, cwd, active, branches }: TurnProps) => {
+  ({ turn, convId, active, branches }: TurnProps) => {
     const results = new Map<string, Block>()
     for (const m of turn.msgs) for (const b of blocks(m)) if (b.type === 'tool_result') results.set(b.tool_use_id!, b)
     const hasPrompt = !!turn.prompt || turn.images.length > 0
     const body = hasPrompt ? turn.msgs.slice(1) : turn.msgs
     const reply = body.filter((m) => m.role === 'assistant').flatMap(blocks).filter((b) => b.type === 'text').map((b) => b.text).join('\n\n')
-
-    const editAsFork = (beside: boolean): Promise<void> => {
-      const point = previous && lastSaved(previous)
-      if (point) return fork(convId, point, turn.prompt, beside, turn.images)
-      startNew(cwd, turn.prompt, beside, turn.images, agentOf(convId).id) // nothing before the first prompt to fork from
-      return Promise.resolve()
-    }
 
     return (
       <article className="turn">
@@ -113,9 +104,6 @@ export const TurnView = memo(
               <ImageRow images={turn.images} />
               {turn.prompt}
             </div>
-            <button className="quiet" title="Try a different version of this prompt. This conversation is kept as it is. Ctrl+click opens it beside." onClick={(e) => void attempt(() => editAsFork(e.ctrlKey))}>
-              Edit as fork
-            </button>
           </div>
         )}
         {turn.shell?.output !== undefined && <pre className="result">{turn.shell.output || '(no output)'}</pre>}
@@ -140,10 +128,9 @@ export const TurnView = memo(
             return null
           })
         )}
-        {!active && (
+        {!active && reply && (
           <footer className="turn-actions">
-            <button className="quiet" title="Continue from this point in a new conversation. Ctrl+click opens it beside." onClick={(e) => void attempt(() => fork(convId, lastSaved(turn), '', e.ctrlKey))}>⑂ Fork from here</button>
-            {reply && <button className="quiet" onClick={() => void attempt(() => api.copy(reply))}>Copy reply</button>}
+            <button className="quiet" onClick={() => void attempt(() => api.copy(reply))}>Copy reply</button>
           </footer>
         )}
         {branches && (
@@ -162,7 +149,6 @@ export const TurnView = memo(
   (a, b) =>
     a.active === b.active &&
     a.convId === b.convId &&
-    a.previous?.msgs.length === b.previous?.msgs.length &&
     a.turn.msgs.length === b.turn.msgs.length &&
     a.turn.msgs.every((m, i) => m === b.turn.msgs[i]) &&
     JSON.stringify(a.branches?.map((r) => [r.id, r.title])) === JSON.stringify(b.branches?.map((r) => [r.id, r.title]))

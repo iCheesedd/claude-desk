@@ -5,18 +5,10 @@ import type { CodexTurn, CommandItem, FileChange, Item, UserInput } from './prot
 
 // Turns Codex's chats into the app's own messages.
 //
-// Message ids start with the id of their turn, because Codex can only fork after a whole turn.
+// Message ids start with the id of their turn, to recognise the turns that a fork shares with its parent.
 
 /** Returns the id of the message that starts `turn`. */
 export const promptId = (turn: string): string => `${turn}:prompt`
-
-/** Returns the turn that the message `id` is part of. */
-export function turnOf(id: string): string {
-  const [turn, rest] = id.split(':')
-  if (!rest) throw new Error('Codex did not save this message, so there is nothing to fork from.')
-
-  return turn
-}
 
 /** Returns the command inside `/bin/bash -lc '…'`, which Codex puts around everything it runs. */
 export function withoutShell(command: string): string {

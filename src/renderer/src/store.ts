@@ -291,11 +291,11 @@ export function onTermData(id: string, fn: (data: string) => void): () => void {
   return () => termListeners.delete(id)
 }
 
-export async function open(id: string, beside = false, extra: Partial<Conv> = {}): Promise<void> {
+export async function open(id: string, beside = false): Promise<void> {
   if (!state.convs[id]) {
     const row = state.rows.find((r) => r.id === id)
     if (!row) return
-    set({ convs: { ...state.convs, [id]: newConv(id, row.agent, row.cwd, extra) } })
+    set({ convs: { ...state.convs, [id]: newConv(id, row.agent, row.cwd) } })
   }
   show(id, beside)
   if (!state.convs[id].driven && !state.convs[id].isNew) await load(id)
@@ -311,13 +311,6 @@ export function startNew(cwd: string, draft = '', beside = false, images: ImageB
 export async function startNewInFolder(): Promise<void> {
   const cwd = await api.pickFolder(state.root ?? undefined)
   if (cwd) startNew(cwd)
-}
-
-export async function fork(id: string, upTo?: string, draft = '', beside = false, images: ImageBlock[] = []): Promise<void> {
-  const from = state.convs[id]
-  const forkId = await api.fork(id, upTo)
-  await refresh()
-  await open(forkId, beside, { draft, images, mode: from?.mode, model: from?.model })
 }
 
 /**

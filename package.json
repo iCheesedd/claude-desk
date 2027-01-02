@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "desktopName": "claude-desk.desktop",
-  "description": "Desktop UI for Claude Code with first-class forking and resuming",
+  "description": "Desktop UI for Claude Code with first-class resuming",
   "license": "MIT",
   "main": "./out/main/index.js",
   "scripts": {

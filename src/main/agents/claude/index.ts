@@ -1,6 +1,6 @@
 import { watch } from 'node:fs'
 import { homedir } from 'node:os'
-import { archiveSession, forkSession, renameSession, unarchiveSession } from '@anthropic-ai/claude-agent-sdk'
+import { archiveSession, renameSession, unarchiveSession } from '@anthropic-ai/claude-agent-sdk'
 import type { AppEvent } from '../../../shared/types'
 import { processesFor } from '../../processes'
 import type { Agent } from '../agent'
@@ -62,7 +62,6 @@ export function createClaude(emit: (event: AppEvent) => void): Agent {
       }
     },
     transcript,
-    fork: async (id, upTo) => (await forkSession(id, { upToMessageId: upTo })).sessionId,
     rename: (id, title) => renameSession(id, title),
     archive: (id, archived) => (archived ? archiveSession(id) : unarchiveSession(id)),
     moveChat: (id, folder) => runner.move(id, folder),

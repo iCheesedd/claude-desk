@@ -14,7 +14,7 @@ import { endingOf, messagesFor, stepsOf } from './translate'
 
 const NOT_LOGGED_IN = 'Codex isn’t logged in. Run `codex login` in a terminal, then send your message again.'
 const BUSY_ELSEWHERE = 'Codex is working on this chat in a terminal. Wait until it is done.'
-const OPEN_ELSEWHERE = 'This chat is open in another Codex. Close it there, or work in a fork.'
+const OPEN_ELSEWHERE = 'This chat is open in another Codex. Close it there to continue here.'
 const UNAUTHORIZED = 401
 
 /** How often new text is sent to the window. */

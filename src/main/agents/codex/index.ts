@@ -8,9 +8,8 @@ import { wholeFile } from './diff'
 import { backgroundSocket, chatHolders, chatsFolder } from './folder'
 import { MODES } from './modes'
 import { readableCommand, wasLeftBehind } from './processes'
-import type { Thread } from './protocol'
 import { CodexServer } from './server'
-import { transcriptOf, turnOf } from './translate'
+import { transcriptOf } from './translate'
 
 export { isCodexInstalled } from './server'
 
@@ -69,17 +68,6 @@ export function createCodex(emit: (event: AppEvent) => void): Agent {
       }
     },
     transcript: async (id) => transcriptOf(await readTurns(await read(), id)),
-    fork: async (id, upTo) => {
-      const lastTurnId = upTo && turnOf(upTo)
-      // The process that makes a fork also locks it, so it can't be the one that lists chats.
-      const server = await CodexServer.start()
-      try {
-        const { thread } = await server.request<{ thread: Thread }>('thread/fork', { threadId: id, lastTurnId, excludeTurns: true })
-        return thread.id
-      } finally {
-        await server.close()
-      }
-    },
     rename: async (id, title) => {
       await (await read()).request('thread/name/set', { threadId: id, name: title })
       changed()

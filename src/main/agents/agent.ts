@@ -19,8 +19,6 @@ export interface Agent extends ProcessOwner {
   /** Calls `changed` whenever `listChats` may have something new. */
   watchChats(changed: () => void): void
   transcript(chat: string): Promise<Msg[]>
-  /** Copies a chat, up to the message `upTo` if given, and returns the id of the copy. */
-  fork(chat: string, upTo?: string): Promise<string>
   rename(chat: string, title: string): Promise<void>
   archive(chat: string, archived: boolean): Promise<void>
   /** Moves a chat to `folder`, and returns the folder it now runs in, with links resolved. Not offered without `info.canMoveChats`. */

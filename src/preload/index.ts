@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { Api, AppEvent } from '../shared/types'
 
 const methods = [
-  'agents', 'listSessions', 'transcript', 'fork', 'rename', 'archive', 'moveChat', 'resumeCommand', 'pickFolder', 'isFolder', 'showFolder', 'capabilities',
+  'agents', 'listSessions', 'transcript', 'rename', 'archive', 'moveChat', 'resumeCommand', 'pickFolder', 'isFolder', 'showFolder', 'capabilities',
   'send', 'interrupt', 'setMode', 'setModel', 'reply', 'copy', 'clipboard', 'settings', 'saveSettings', 'canLimitMemory', 'openPage',
   'stopTask', 'taskOutput', 'processes', 'endProcess',
   'termOpen', 'termWrite', 'termDrawn', 'termResize', 'termMayClose', 'termClose',

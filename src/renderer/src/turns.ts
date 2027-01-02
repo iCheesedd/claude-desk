@@ -52,9 +52,6 @@ export function buildTurns(msgs: Msg[]): Turn[] {
   return turns
 }
 
-/** The message a fork after this turn should copy up to. */
-export const lastSaved = (t: Turn): string | undefined => t.msgs.findLast((m) => m.role !== 'notice')?.uuid
-
 /** For each turn, the conversations that split off right after it (including the one being viewed). */
 export function branchesByTurn(turns: Turn[], id: string, rows: SessionRow[]): Map<string, SessionRow[]> {
   const result = new Map<string, SessionRow[]>()

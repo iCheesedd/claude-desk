@@ -17,8 +17,8 @@ Quit and reopen the app after that: one that was open keeps running the old code
 ## Choosing an agent
 
 If Codex is installed, **New** and **+** offer a new chat with Claude or with Codex. **New chats use** in Settings decides
-which one the shortcuts start. A chat started from another chat, such as a fork or one beside it, has the same agent, and a
-chat never changes agent. Codex chats are marked **Codex** in the sidebar.
+which one the shortcuts start. A chat started beside another one has the same agent, and a chat
+never changes agent. Codex chats are marked **Codex** in the sidebar.
 
 To add Codex, install it and log in, then restart the app:
 
@@ -34,7 +34,7 @@ link it there: `ln -s "$(command -v codex)" ~/.local/bin/codex`.
   folder* lets Codex write in the chat's folder and in temporary folders, without network access, and asks before going
   further. *Read only* changes nothing and never asks. A new mode or model counts from your next message.
 - **Moving:** Codex can't move a chat to another folder.
-- **Forking:** Codex only forks after a whole reply. A fork's token count includes what was used before it split off.
+- **Forks:** a fork's token count includes what was used before it split off.
 - **Commands:** there is no list of / commands. A new chat with only `!` commands is listed after its first real message.
 - **Activity** shows steps, commands and context, but not sub-agents or background tasks as separate items.
 - **Instructions** come from `AGENTS.md`, not `CLAUDE.md`. Claude's skills and hooks don't apply.
@@ -79,8 +79,9 @@ unless you give them another. **Automatic** goes back.
 
 ## Split view, terminals and activity
 
-- **Split ▾** on any panel opens a new conversation or a terminal next to it, in the same folder. On a conversation it
-  can also fork. In a narrow editor the button is only ▾. In the sidebar, use ◫ or Ctrl+click. The layout comes back when you restart; terminals start fresh.
+- **Split ▾** on any panel opens a new conversation or a terminal next to it, in the same folder.
+  In a narrow editor the button is only ▾. In the sidebar, use ◫ or Ctrl+click. The layout comes back when you restart;
+  terminals start fresh.
 - **Resize** any panel by dragging the line beside it: the sidebar, the panes, the activity panel, and the text and
   preview of a Markdown file. Double-click a line to go back to the normal size. The sizes are remembered.
 - **Move** any panel by dragging the bar at its top. See below.
@@ -120,16 +121,15 @@ browser. The app's shortcuts don't work while you are typing or clicking in a pa
 Paste an image into the message box with Ctrl+V, or drag image files onto it. PNG, JPEG, GIF and WebP work, up to 10 in
 one message. Large images are made smaller to fit what Claude can see. Images use tokens, like text does.
 
-## Forking and resuming
+## Resuming
 
 - Click any conversation in the sidebar to resume it. Forks are nested under their parent, if both are in the same folder.
-- **Fork from here** (under a reply) continues from that point in a new conversation.
-- **Edit as fork** (on a prompt) tries a different version of that prompt.
 - Where a conversation split, a row of branches lets you switch between them.
-- A conversation open in a terminal is read-only here, so two processes never write to it at once. Fork it to continue.
+- A conversation open in a terminal is read-only here, so two processes never write to it at once. Close it there to
+  continue here.
 - **Copy resume command** takes a conversation back to the terminal.
 
-Forking copies the conversation, not your files: every branch works in the same folder.
+The app can’t make forks for now, but it shows those made in a terminal.
 
 ## Editing files
 

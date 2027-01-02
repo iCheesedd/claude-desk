@@ -181,7 +181,6 @@ export interface Api extends EditorApi {
   agents(): Promise<AgentInfo[]>
   listSessions(): Promise<SessionRow[]>
   transcript(sessionId: string): Promise<Msg[]>
-  fork(sessionId: string, upTo?: string): Promise<string>
   rename(sessionId: string, title: string): Promise<void>
   archive(sessionId: string, archived: boolean): Promise<void>
   /** Moves a conversation to `folder`. Resolves to the folder it now runs in, with links resolved. */

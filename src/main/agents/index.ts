@@ -4,7 +4,7 @@ import type { Agent, CreateAgent } from './agent'
 /** The parts of the window's API that belong to a chat's agent. */
 type AgentApi = Pick<
   Api,
-  | 'agents' | 'capabilities' | 'listSessions' | 'transcript' | 'fork' | 'rename' | 'archive' | 'moveChat' | 'resumeCommand' | 'editDetails'
+  | 'agents' | 'capabilities' | 'listSessions' | 'transcript' | 'rename' | 'archive' | 'moveChat' | 'resumeCommand' | 'editDetails'
   | 'send' | 'interrupt' | 'setMode' | 'setModel' | 'reply' | 'stopTask' | 'taskOutput'
 >
 
@@ -38,7 +38,7 @@ export class Agents {
     return agent
   }
 
-  /** Returns the agent of the chat `id`. The window only knows chats that were listed, forked or sent here first. */
+  /** Returns the agent of the chat `id`. The window only knows chats that were listed or sent here first. */
   private of(id: string): Agent {
     const agent = this.byChat.get(id)
     if (!agent) throw new Error('This chat no longer exists.')
@@ -71,13 +71,6 @@ export class Agents {
     capabilities: (agent) => this.named(agent).capabilities(),
     listSessions: () => this.listChats(),
     transcript: async (id) => this.of(id).transcript(id),
-    fork: async (id, upTo) => {
-      const agent = this.of(id)
-      const copy = await agent.fork(id, upTo)
-      this.byChat.set(copy, agent)
-
-      return copy
-    },
     rename: async (id, title) => this.of(id).rename(id, title),
     archive: async (id, archived) => this.of(id).archive(id, archived),
     moveChat: async (id, folder) => this.of(id).moveChat(id, folder),

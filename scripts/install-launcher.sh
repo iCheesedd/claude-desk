@@ -11,7 +11,7 @@ cat > "$data/applications/claude-desk.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Claude Desk
-Comment=Work with Claude Code, with forking and resuming
+Comment=Work with Claude Code, and resume your conversations
 Exec="$root/node_modules/electron/dist/electron" "$root"
 Icon=claude-desk
 Terminal=false

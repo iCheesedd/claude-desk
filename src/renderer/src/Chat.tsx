@@ -6,15 +6,15 @@ import { Composer } from './Composer'
 import type { MenuItem } from './Menu'
 import { PaneBar } from './PaneBar'
 import { Stripe } from './Stripe'
-import { agentInfo, api, attempt, fork, open, toast, toggleActivity, useStore, type Conv } from './store'
+import { agentInfo, api, attempt, open, toast, toggleActivity, useStore, type Conv } from './store'
 import { Tokens } from './Usage'
 import { totalOf } from '../../shared/usage'
 import { Md, TurnView } from './Transcript'
-import { branchesByTurn, buildTurns, lastSaved } from './turns'
+import { branchesByTurn, buildTurns } from './turns'
 
 const quote = (s: string): string => `'${s.replaceAll("'", `'\\''`)}'`
 
-function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: SessionRow; rows: SessionRow[]; forkPoint?: string; pane: string }): React.JSX.Element {
+function Header({ conv, row, rows, pane }: { conv: Conv; row?: SessionRow; rows: SessionRow[]; pane: string }): React.JSX.Element {
   const { agents, showActivity } = useStore()
   const [name, setName] = useState<string | null>(null)
   const parent = rows.find((r) => r.id === row?.forkedFrom?.sessionId)
@@ -25,8 +25,6 @@ function Header({ conv, row, rows, forkPoint, pane }: { conv: Conv; row?: Sessio
     if (title && title !== row?.title) void attempt(() => api.rename(conv.id, title))
   }
   const more: MenuItem[] = [
-    { label: 'Fork beside', disabled: !row || !forkPoint, run: () => fork(conv.id, forkPoint, '', true) },
-    { label: 'Fork here', disabled: !row || !forkPoint, run: () => fork(conv.id, forkPoint) },
     {
       label: 'Copy resume command',
       disabled: !row,
@@ -78,8 +76,6 @@ export function Chat({ conv, pane, focused }: { conv: Conv; pane: string; focuse
   const lastShell = turns.at(-1)?.shell
   const runningShell = lastShell && lastShell.output === undefined
   const busy = conv.running || !!row?.openElsewhere
-  // While a turn is in progress, fork from the last finished one.
-  const finished = busy ? turns.at(-2) : turns.at(-1)
 
   const scroller = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
@@ -101,7 +97,7 @@ export function Chat({ conv, pane, focused }: { conv: Conv; pane: string; focuse
 
   return (
     <>
-      <Header key={conv.id} conv={conv} row={row} rows={rows} pane={pane} forkPoint={finished && lastSaved(finished)} />
+      <Header key={conv.id} conv={conv} row={row} rows={rows} pane={pane} />
       <div
         className="scroller"
         ref={scroller}
@@ -112,7 +108,7 @@ export function Chat({ conv, pane, focused }: { conv: Conv; pane: string; focuse
       >
         <div className="column">
           {turns.map((t, i) => (
-            <TurnView key={t.key} turn={t} previous={turns[i - 1]} convId={conv.id} cwd={conv.cwd} active={busy && i === turns.length - 1} branches={branches.get(t.key)} />
+            <TurnView key={t.key} turn={t} convId={conv.id} active={busy && i === turns.length - 1} branches={branches.get(t.key)} />
           ))}
           {conv.loaded && !turns.length && <p className="muted empty">What should {agentInfo(conv.agent).name} work on in <b>{conv.cwd}</b>?</p>}
           {conv.streaming && (runningShell ? <pre className="result">{conv.streaming}</pre> : <Md text={conv.streaming} />)}
@@ -124,8 +120,7 @@ export function Chat({ conv, pane, focused }: { conv: Conv; pane: string; focuse
         {conv.asks[0] && <Ask key={conv.asks[0].requestId} ask={conv.asks[0]} />}
         {row?.openElsewhere ? (
           <div className="elsewhere">
-            <span>This conversation is open in another {agentInfo(conv.agent).program} (process {row.openElsewhere}). You can follow it here. To write, close it there or work in a fork.</span>
-            <button className="primary" disabled={!finished} onClick={() => void attempt(() => fork(conv.id, finished && lastSaved(finished), conv.draft))}>⑂ Fork</button>
+            <span>This conversation is open in another {agentInfo(conv.agent).program} (process {row.openElsewhere}). You can follow it here. To write here, close it there first.</span>
           </div>
         ) : (
           <Composer conv={conv} focused={focused} />
