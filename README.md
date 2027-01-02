@@ -204,6 +204,7 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
 - `src/main/agents/claude/`: everything specific to Claude
   - `runner.ts`: runs live conversations through the SDK
   - `sessions.ts`, `usage.ts`: read saved conversations, where forks came from, and tokens used
+  - `lines.ts`: reads long conversations a piece at a time, and then only what was added
   - `activity.ts`, `processes.ts`: what Claude is doing, and which processes are its own
   - `move.ts`: moves a conversation to another folder
 - `src/main/agents/codex/`: everything specific to Codex

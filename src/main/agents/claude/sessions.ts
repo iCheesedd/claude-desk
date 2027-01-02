@@ -7,6 +7,7 @@ import { getSessionMessages, listSessions } from '@anthropic-ai/claude-agent-sdk
 import { readShell } from '../../../shared/shell'
 import { sumUsage } from '../../../shared/usage'
 import type { Block, ChatRow, ForkOrigin, Msg } from '../../../shared/types'
+import { GrowingFile } from './lines'
 import { usageByChat } from './usage'
 
 export const configDir = process.env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude')
@@ -20,45 +21,59 @@ interface Lineage {
 
 const REMINDER = '<system-reminder>'
 
-// Lineage never changes once a session has a message of its own, so cache it then.
-const lineageCache = new Map<string, Lineage>()
+/** What was read so far to find where a chat comes from. That never changes once the chat has a message of its own. */
+interface LineageSoFar {
+  lines: GrowingFile
+  lineage: Lineage
+  isComplete: boolean
+}
+
+const lineages = new Map<string, LineageSoFar>()
 
 export function promptText(content: string | Block[]): string {
   if (typeof content === 'string') return content
   return content.filter((b) => b.type === 'text').map((b) => b.text ?? '').join('\n')
 }
 
+/** Returns where the chat `id`, saved in `file`, comes from. */
 async function readLineage(id: string, file: string): Promise<Lineage> {
-  const cached = lineageCache.get(id)
-  if (cached) return cached
-  const result: Lineage = {}
-  const stream = createReadStream(file, 'utf8')
-  try {
-    for await (const line of createInterface({ input: stream, crlfDelay: Infinity })) {
+  let known = lineages.get(id)
+  if (known?.isComplete) return known.lineage
+  if (known?.lines.path !== file) known = undefined // it was moved
+
+  const soFar: LineageSoFar = known ?? { lines: new GrowingFile(file), lineage: {}, isComplete: false }
+  lineages.set(id, soFar)
+
+  await soFar.lines.readNew(
+    () => {
+      soFar.lineage = {}
+      soFar.isComplete = false
+    },
+    (line) => {
+      if (soFar.isComplete) return true // another reading got there first
       let e: any
       try {
-        e = JSON.parse(line)
+        e = JSON.parse(line.toString())
       } catch {
-        continue
+        return
       }
-      if ((e.type !== 'user' && e.type !== 'assistant') || e.isSidechain) continue
+      if ((e.type !== 'user' && e.type !== 'assistant') || e.isSidechain) return
       if (e.forkedFrom) {
-        result.forkedFrom = { ...e.forkedFrom, ownMessageUuid: e.uuid }
-        continue
+        soFar.lineage.forkedFrom = { ...e.forkedFrom, ownMessageUuid: e.uuid }
+        return
       }
       if (e.type === 'user' && !e.isMeta) {
         const text = promptText(e.message?.content ?? '').trim()
-        if (text.startsWith(REMINDER)) continue // a note for Claude, such as the one after moving a chat
+        if (text.startsWith(REMINDER)) return // a note for Claude, such as the one after moving a chat
         const command = readShell(text)?.command
-        result.divergence = (command ? `! ${command}` : text).split('\n')[0].slice(0, 120)
+        soFar.lineage.divergence = (command ? `! ${command}` : text).split('\n')[0].slice(0, 120)
       }
-      lineageCache.set(id, result)
-      break
+      soFar.isComplete = true
+      return true
     }
-  } finally {
-    stream.destroy()
-  }
-  return result
+  )
+
+  return soFar.lineage
 }
 
 /** Returns the file of every saved conversation, by its id. */

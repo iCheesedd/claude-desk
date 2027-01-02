@@ -1,6 +1,7 @@
-import { readdir, readFile, stat } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { sumUsage, type Usage } from '../../../shared/usage'
+import { GrowingFile } from './lines'
 
 interface Reply {
   usage: Usage
@@ -8,32 +9,34 @@ interface Reply {
   copied: boolean
 }
 
-// By file, and only read again once the file has changed.
-const cache = new Map<string, { stamp: string; replies: Map<string, Reply> }>()
+/** What was read of each file so far, by its path. */
+const known = new Map<string, { lines: GrowingFile; replies: Map<string, Reply> }>()
 
+/** Returns the replies in the chat saved in `file`, by their id. */
 async function readReplies(file: string): Promise<Map<string, Reply>> {
-  const { mtimeMs, size } = await stat(file)
-  const stamp = `${mtimeMs}:${size}`
-  const known = cache.get(file)
-  if (known?.stamp === stamp) return known.replies
-  const replies = new Map<string, Reply>()
-  for (const line of (await readFile(file, 'utf8')).split('\n')) {
-    if (!line.includes('"usage"')) continue
-    let e: any
-    try {
-      e = JSON.parse(line)
-    } catch {
-      continue // still being written
+  const { lines, replies } = known.get(file) ?? { lines: new GrowingFile(file), replies: new Map<string, Reply>() }
+  known.set(file, { lines, replies })
+
+  await lines.readNew(
+    () => replies.clear(),
+    (line) => {
+      if (!line.includes('"usage"')) return // much faster than parsing every line
+      let e: any
+      try {
+        e = JSON.parse(line.toString())
+      } catch {
+        return // damaged
+      }
+      const u = e.message?.usage
+      if (e.type !== 'assistant' || !u) return
+      // Each part of a reply is saved as its own entry, repeating the usage of the whole reply.
+      replies.set(e.message.id ?? e.uuid, {
+        usage: { input: u.input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0, cacheRead: u.cache_read_input_tokens ?? 0, output: u.output_tokens ?? 0 },
+        copied: !!e.forkedFrom
+      })
     }
-    const u = e.message?.usage
-    if (e.type !== 'assistant' || !u) continue
-    // Each part of a reply is saved as its own entry, repeating the usage of the whole reply.
-    replies.set(e.message.id ?? e.uuid, {
-      usage: { input: u.input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0, cacheRead: u.cache_read_input_tokens ?? 0, output: u.output_tokens ?? 0 },
-      copied: !!e.forkedFrom
-    })
-  }
-  cache.set(file, { stamp, replies })
+  )
+
   return replies
 }
 
