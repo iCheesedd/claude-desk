@@ -13,6 +13,9 @@ import { transcriptOf } from './translate'
 
 export { isCodexInstalled } from './server'
 
+/** Codex doesn't say what it accepts. This is what works for Claude, which is stricter than most. */
+const IMAGES = { most: 10, longestSide: 2576, mostBytes: 3.75 * 1024 * 1024 }
+
 /** Codex, through its own `codex app-server`. Uses the chats, login and settings in `~/.codex`. */
 export function createCodex(emit: (event: AppEvent) => void): Agent {
   const chats = new Map<string, CodexChat>()
@@ -55,7 +58,7 @@ export function createCodex(emit: (event: AppEvent) => void): Agent {
   const inUse = (): CodexChat[] => [...new Set(chats.values())]
 
   return {
-    info: { id: 'codex', name: 'Codex', program: 'Codex', modes: MODES, canMoveChats: false },
+    info: { id: 'codex', name: 'Codex', program: 'Codex', modes: MODES, images: IMAGES },
 
     listChats: async () => listChats(await read(), (id) => chats.get(id)?.pid !== undefined),
     watchChats: (onChange) => {
@@ -87,7 +90,6 @@ export function createCodex(emit: (event: AppEvent) => void): Agent {
       }
       changed()
     },
-    moveChat: () => Promise.reject(new Error('Codex can’t move a chat to another folder.')),
     resumeCommand: (id) => {
       void chats.get(id)?.release() // only one program can have the chat open
       return `codex resume ${id}`
@@ -116,13 +118,13 @@ export function createCodex(emit: (event: AppEvent) => void): Agent {
     reply: (request, reply) => {
       inUse().find((chat) => chat.reply(request, reply))
     },
-    // Codex has no list of background work. What it leaves running is in the list of processes.
-    stopTask: async () => {},
-    taskOutput: async () => '',
 
-    processRoots: async () => new Map(inUse().flatMap((chat) => (chat.pid === undefined ? [] : [[chat.id, chat.pid]]))),
-    wasLeftBehind,
-    readableCommand,
+    // Codex has no list of background work, so what it leaves running is only found here.
+    processes: {
+      processRoots: async () => new Map(inUse().flatMap((chat) => (chat.pid === undefined ? [] : [[chat.id, chat.pid]]))),
+      wasLeftBehind,
+      readableCommand
+    },
     isBusy: () => inUse().some((chat) => chat.isBusy),
     close: async () => {
       const server = await reader?.catch(() => undefined)

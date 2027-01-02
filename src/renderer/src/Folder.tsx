@@ -10,7 +10,7 @@ import type { Node } from './Sidebar'
 import { api, attempt, filesChanged, showPalette, startNew, toast } from './store'
 import { foldersIn, isOpen, setOpen, stopNaming, useTree, type Shape } from './tree'
 
-// Passed down instead of read from the store, which changes with every word Claude writes.
+// Passed down instead of read from the store, which changes with every word an agent writes.
 export interface FolderContext {
   /** Conversations by the folder they run in. */
   tree: Map<string, Node[]>

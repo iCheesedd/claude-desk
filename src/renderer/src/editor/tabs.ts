@@ -1,5 +1,5 @@
 import type { EditorTab, TabView } from '../store'
-import { addPane, api, askClaude, focusPane, getState, removePane, updatePane } from '../store'
+import { addPane, api, askAgent, focusPane, getState, removePane, updatePane } from '../store'
 
 // Opening and closing files. Doesn't load the editor itself, so the rest of the app can use it freely.
 
@@ -10,7 +10,7 @@ export interface OpenOptions {
   beside?: boolean
   /** Add the tab without switching to it. */
   background?: boolean
-  /** For the `edit` view: which edit of Claude's to show. */
+  /** For the `edit` view: which edit of the agent's to show. */
   edit?: { session: string; tool: string }
 }
 
@@ -112,7 +112,7 @@ export async function reviewChanges(dir: string): Promise<void> {
 export function quoteInChat(path: string, language: string, from: number, to: number, text: string): void {
   const fence = text.includes('```') ? '````' : '```'
   const lines = from === to ? `line ${from}` : `lines ${from}-${to}`
-  askClaude((cwd) => {
+  askAgent((cwd) => {
     const name = path.startsWith(`${cwd}/`) ? path.slice(cwd.length + 1) : path
     return `\`${name}\` ${lines}:\n${fence}${language}\n${text}\n${fence}\n`
   }, dirName(path))

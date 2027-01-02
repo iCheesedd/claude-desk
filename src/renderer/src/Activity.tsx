@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Activity, Proc, Task } from '../../shared/types'
 import { Handle } from './Handle'
 import { sideMoves } from './panels'
-import { agentOf, api, attempt, open, toggleActivity, useStore } from './store'
+import { agentOf, api, attempt, can, open, toggleActivity, useStore } from './store'
 import { compact } from './Usage'
 
 const EMPTY: Activity = { steps: [], tasks: [], hooks: [] }
@@ -86,7 +86,7 @@ function Section({ id, title, elsewhere, running, waiting, activity: a, procs, n
   // Sub-agents have their own list below.
   const steps = a.steps.filter((s) => !agents.some((t) => t.toolUseId === s.id))
   const status = waiting ? 'Waiting for your answer' : running ? 'Working' : elsewhere ? 'Open elsewhere' : a.tasks.some((t) => t.status === 'running') ? 'Background work' : 'Idle'
-  // Claude's shell and the command it runs are two processes with the same description.
+  // An agent's shell and the command it runs can be two processes with the same description.
   const listed = procs.filter((p) => !procs.some((q) => q.pid === p.parent && q.command === p.command))
   const percent = a.context && Math.round((a.context.used / a.context.max) * 100)
   return (
@@ -169,7 +169,7 @@ function TaskRow({ conv, task: t, now }: { conv: string; task: Task; now: number
         </button>
         {!running && <span className={t.status === 'failed' ? 'bad' : 'muted'}>{t.status}</span>}
         <time>{duration((t.endedAt ?? now) - t.startedAt)}</time>
-        {running && <button className="quiet" onClick={() => void attempt(() => api.stopTask(conv, t.id))}>Stop</button>}
+        {running && can(agentOf(conv), 'stopTask') && <button className="quiet" onClick={() => void attempt(() => api.stopTask(conv, t.id))}>Stop</button>}
       </div>
       {running && !shown && t.agent && t.steps.length > 0 && <div className="muted small last-step">{t.steps.at(-1)}</div>}
       {shown && (

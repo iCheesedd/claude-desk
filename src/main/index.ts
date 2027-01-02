@@ -27,7 +27,7 @@ const terminals = new Terminals(emit)
 const pages = new Pages()
 const editor = createEditor(emit, () => win!)
 
-const processes = (): Promise<Record<string, Proc[]>> => processesFor(agents.all)
+const processes = (): Promise<Record<string, Proc[]>> => processesFor(agents.processOwners())
 
 const api: Omit<Api, 'onEvent'> = {
   ...editor.api,

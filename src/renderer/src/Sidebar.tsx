@@ -10,7 +10,7 @@ import { sideMoves } from './panels'
 import { isInRoot } from './root'
 import { RootButton } from './RootButton'
 import { SettingsWindow } from './Settings'
-import { agentInfo, agentOf, api, attempt, closePane, currentFolder, getState, open, openTerminal, setShowHidden, showPalette, startNew, startNewInFolder, toggleActivity, useStore } from './store'
+import { agentInfo, agentOf, api, attempt, can, closePane, currentFolder, getState, open, openTerminal, setShowHidden, showPalette, startNew, startNewInFolder, toggleActivity, useStore } from './store'
 import { Stripe } from './Stripe'
 import { shapeOf, showKind, startNaming, type Shape } from './tree'
 import { TreeBar } from './TreeBar'
@@ -92,7 +92,7 @@ export function Sidebar(): React.JSX.Element {
   const searching = !!search.trim()
   const here = conv?.cwd ?? root ?? undefined
   const openFiles = panes.flatMap((p) => (p.kind === 'editor' ? (p.tabs.find((t) => t.id === p.active)?.path ?? []) : [])).join('\n')
-  // Everything the tree needs, replaced only when one of these changes, so it isn't drawn again for every word Claude writes.
+  // Everything the tree needs, replaced only when one of these changes, so it isn't drawn again for every word an agent writes.
   const [ctx, shape] = useMemo((): [FolderContext, Shape] => {
     const listed = rows.filter((r) => (showArchived || !r.archived) && isInRoot(r.cwd, root))
     // The chat in use has a place in the tree even before its first message.
@@ -185,7 +185,7 @@ function Item({ node, indent, forkDepth }: { node: Node; indent: number; forkDep
       <div
         className={`row ${row.id === current ? 'current' : shown ? 'shown' : ''} ${row.archived ? 'archived' : ''}`}
         style={{ paddingLeft: indent + Math.min(forkDepth, 6) * 14 }}
-        {...(agent.canMoveChats ? draggableChat(row) : {})}
+        {...(can(agent, 'moveChat') ? draggableChat(row) : {})}
         onContextMenu={(event) => {
           event.preventDefault()
           setMenuAt({ x: event.clientX, y: event.clientY })
@@ -201,14 +201,16 @@ function Item({ node, indent, forkDepth }: { node: Node; indent: number; forkDep
           <time>{ago(row.lastModified)}</time>
         </button>
         <button className="row-action" title="Open beside (Ctrl+click)" aria-label="Open beside" onClick={() => void attempt(() => open(row.id, true))}>◫</button>
-        <button
-          className="row-action"
-          title={row.archived ? 'Unarchive' : 'Archive (the conversation stays on disk)'}
-          aria-label={row.archived ? 'Unarchive' : 'Archive'}
-          onClick={() => void attempt(() => api.archive(row.id, !row.archived))}
-        >
-          {row.archived ? '↩' : '×'}
-        </button>
+        {can(agent, 'archive') && (
+          <button
+            className="row-action"
+            title={row.archived ? 'Unarchive' : 'Archive (the conversation stays on disk)'}
+            aria-label={row.archived ? 'Unarchive' : 'Archive'}
+            onClick={() => void attempt(() => api.archive(row.id, !row.archived))}
+          >
+            {row.archived ? '↩' : '×'}
+          </button>
+        )}
       </div>
       {menuAt && (
         <Menu
@@ -218,8 +220,8 @@ function Item({ node, indent, forkDepth }: { node: Node; indent: number; forkDep
             { label: 'Open', run: () => open(row.id) },
             { label: 'Open beside', keys: 'Ctrl+click', run: () => open(row.id, true) },
             { label: 'Colour…', run: () => setColoursAt(menuAt) },
-            ...(agent.canMoveChats ? [{ label: 'Move to another folder…', run: chooseFolder }] : []),
-            { label: row.archived ? 'Unarchive' : 'Archive', run: () => api.archive(row.id, !row.archived) }
+            ...(can(agent, 'moveChat') ? [{ label: 'Move to another folder…', run: chooseFolder }] : []),
+            ...(can(agent, 'archive') ? [{ label: row.archived ? 'Unarchive' : 'Archive', run: () => api.archive(row.id, !row.archived) }] : [])
           ]}
         />
       )}

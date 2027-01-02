@@ -3,9 +3,9 @@ import { baseName } from './editor/tabs'
 import { addColumn, movePane, newColumnSize, resizeAt, type Line, type Place, type Side } from './layout'
 import { mayClosePanes, typeOf } from './paneTypes'
 import { isInRoot } from './root'
-import { formatShell, parseShell } from '../../shared/shell'
+import { commandBlock, parseShell } from '../../shared/shell'
 import type { PageCommand } from '../../shared/settings'
-import type { Activity, AgentInfo, Api, AppEvent, Capabilities, ImageBlock, Msg, PageSource, PermissionAsk, SessionRow } from '../../shared/types'
+import type { Activity, AgentFeature, AgentInfo, Api, AppEvent, Block, Capabilities, ImageBlock, Msg, PageSource, PermissionAsk, SessionRow } from '../../shared/types'
 
 declare global {
   interface Window {
@@ -49,7 +49,7 @@ export interface EditorTab {
   id: string
   path: string
   view: TabView
-  /** For the `edit` view: one edit Claude made. */
+  /** For the `edit` view: one edit the agent made. */
   edit?: { session: string; tool: string }
   jump?: { line: number; column: number; tick: number }
 }
@@ -122,6 +122,9 @@ const patchConv = (id: string, patch: Partial<Conv> | ((c: Conv) => Partial<Conv
 /** Returns who the agent `id` is. */
 export const agentInfo = (id?: string): AgentInfo => state.agents.find((agent) => agent.id === id) ?? state.agents[0]
 
+/** Returns whether `agent` has `feature`. What it doesn't have isn't offered. */
+export const can = (agent: AgentInfo, feature: AgentFeature): boolean => agent.features.includes(feature)
+
 /** Returns the agent of the conversation `id`. */
 export const agentOf = (id: string): AgentInfo => agentInfo(state.convs[id]?.agent ?? state.rows.find((row) => row.id === id)?.agent)
 
@@ -136,7 +139,7 @@ const choiceKey = (setting: 'mode' | 'model', agent: string): string => (agent =
 
 const newConv = (id: string, agent: string, cwd: string, extra: Partial<Conv> = {}): Conv => ({
   id, agent, cwd, msgs: [], loaded: false, isNew: false, running: false, driven: false, streaming: '', asks: [], queue: [], draft: '', images: [],
-  mode: localStorage.getItem(choiceKey('mode', agent)) ?? agentInfo(agent).modes[0].value,
+  mode: localStorage.getItem(choiceKey('mode', agent)) ?? agentInfo(agent).modes[0]?.value ?? '',
   model: localStorage.getItem(choiceKey('model', agent)) ?? '',
   ...extra
 })
@@ -264,7 +267,7 @@ export function filesChanged(): void {
 }
 
 /** Add to the message in the chat in use, or a new one, and go there. */
-export function askClaude(text: (cwd: string) => string, folder: string): void {
+export function askAgent(text: (cwd: string) => string, folder: string): void {
   if (!state.current) startNew(folder, '', true)
   const chat = state.convs[state.current!]
   patchConv(chat.id, { draft: `${chat.draft ? `${chat.draft.trimEnd()}\n\n` : ''}${text(chat.cwd)}\n` })
@@ -314,7 +317,7 @@ export async function startNewInFolder(): Promise<void> {
 }
 
 /**
- * Moves the chat `id` to `folder`, where Claude then works. It stays open if it was.
+ * Moves the chat `id` to `folder`, where its agent then works. It stays open if it was.
  *
  * Returns the folder it is in now, or nothing if it was there already.
  */
@@ -365,8 +368,8 @@ export async function send(id: string, { text, images }: Prompt): Promise<void> 
   const uuid = crypto.randomUUID()
   const shell = parseShell(text)
   const command = shell && 'command' in shell ? shell.command : undefined
-  const shown = command === undefined ? text : formatShell(command)
-  const content = images.length ? [...images, { type: 'text', text: shown }] : shown
+  const shown: Block = command === undefined ? { type: 'text', text } : commandBlock(command)
+  const content = [...images, shown]
   patchConv(id, { msgs: [...c.msgs, { uuid, role: 'user', content }], running: true, driven: true, error: undefined })
   try {
     await api.send({ sessionId: id, agent: c.agent, cwd: c.cwd, text, images, command, uuid, isNew: c.isNew, mode: c.mode, model: c.model })
@@ -476,7 +479,7 @@ function onEvent(e: AppEvent): void {
 /**
  * Limits the sidebar to `root` and puts the panes last open there on screen, in place of the current ones.
  *
- * Chats that Claude is working in go on without a pane. Call `mayClosePanes` before this.
+ * Chats that an agent is working in go on without a pane. Call `mayClosePanes` before this.
  */
 export async function openRoot(root: Root): Promise<void> {
   await rowsLoaded // before anything changes on screen, so that it changes only once

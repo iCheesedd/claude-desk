@@ -6,7 +6,7 @@ import { toolSummary } from '../../shared/tools'
 import type { Block, SessionRow } from '../../shared/types'
 import { ImageRow } from './ImageRow'
 import { api, attempt, open } from './store'
-import { blocks, readUserText, type Turn } from './turns'
+import { blocks, type Turn } from './turns'
 
 const plugins = [remarkGfm]
 export const Md = memo(({ text }: { text: string }) => (
@@ -50,12 +50,10 @@ function resultText(content: unknown): string {
   return s.length > LIMIT ? `${s.slice(0, LIMIT)}\n… ${s.length - LIMIT} more characters` : s
 }
 
-const CHANGES_FILES = ['Edit', 'Write']
-
 function Tool({ use, result, active, convId }: { use: Block; result?: Block; active: boolean; convId: string }): React.JSX.Element {
   const state = result ? (result.is_error ? 'failed' : 'done') : active ? 'running' : 'stopped'
   const path = typeof use.input?.file_path === 'string' ? use.input.file_path : undefined
-  const changed = state === 'done' && CHANGES_FILES.includes(use.name ?? '')
+  const changed = state === 'done' && !!use.hasDetails
   return (
     <details className={`tool ${state}`}>
       <summary>
@@ -110,21 +108,16 @@ export const TurnView = memo(
         {body.map((m) =>
           blocks(m).map((b, i) => {
             const key = `${m.uuid}-${i}`
-            if (m.role === 'notice') return <div key={key} className="notice">{b.text}</div>
-            if (m.role === 'user') {
-              const notice = b.type === 'text' ? readUserText(b.text ?? '').notice : undefined
-              if (!notice) return null
-              return notice.length > 300 ? (
-                <details key={key} className="notice"><summary>Summary of the earlier conversation</summary><Md text={notice} /></details>
-              ) : (
-                <div key={key} className="notice">{notice}</div>
-              )
+            if (b.type === 'notice' && b.title) {
+              return <details key={key} className="notice"><summary>{b.title}</summary><Md text={b.text ?? ''} /></details>
             }
+            if (b.type === 'notice' || m.role === 'notice') return <div key={key} className="notice">{b.text}</div>
+            if (m.role === 'user') return null // the results of steps are shown with the step
             if (b.type === 'text') return <Md key={key} text={b.text ?? ''} />
             if (b.type === 'thinking' && b.thinking?.trim()) {
               return <details key={key} className="thinking"><summary>Thinking</summary><Md text={b.thinking} /></details>
             }
-            if (b.type === 'tool_use' || b.type === 'server_tool_use') return <Tool key={key} use={b} result={results.get(b.id!)} active={active} convId={convId} />
+            if (b.type === 'tool_use') return <Tool key={key} use={b} result={results.get(b.id!)} active={active} convId={convId} />
             return null
           })
         )}

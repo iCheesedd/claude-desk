@@ -1,4 +1,4 @@
-import { formatShell } from '../../../shared/shell'
+import { commandBlock } from '../../../shared/shell'
 import type { Block, ImageBlock, ImageType, Msg } from '../../../shared/types'
 import { changedParts } from './diff'
 import type { CodexTurn, CommandItem, FileChange, Item, UserInput } from './protocol'
@@ -57,6 +57,8 @@ interface Step {
   id: string
   name: string
   input: Record<string, unknown>
+  /** Whether `editDetails` can show the whole change. */
+  hasDetails?: boolean
   result?: { content: unknown; failed: boolean }
 }
 
@@ -73,7 +75,7 @@ export function stepsOf(item: Item): Step[] {
     }
     case 'fileChange': {
       const result = item.status === 'inProgress' ? undefined : { content: EDIT_RESULTS[item.status], failed: item.status !== 'completed' }
-      return item.changes.map((change, index) => ({ id: `${item.id}#${index}`, ...describeChange(change), result }))
+      return item.changes.map((change, index) => ({ id: `${item.id}#${index}`, ...describeChange(change), hasDetails: change.kind.type !== 'delete', result }))
     }
     case 'mcpToolCall': {
       const input = item.arguments && typeof item.arguments === 'object' ? (item.arguments as Record<string, unknown>) : {}
@@ -104,13 +106,13 @@ export function messagesFor(turn: string, item: Item, isFirst: boolean): Msg[] {
   if (item.type === 'reasoning') return item.summary.length ? say({ type: 'thinking', thinking: item.summary.join('\n\n') }) : []
   if (item.type === 'contextCompaction') return [{ uuid, role: 'notice', content: 'Earlier conversation was summarized to free up context.' }]
   if (item.type === 'commandExecution' && item.source === 'userShell') {
-    return [{ uuid, role: 'user', content: formatShell(withoutShell(item.command), shellResult(item)) }]
+    return [{ uuid, role: 'user', content: [commandBlock(withoutShell(item.command), shellResult(item))] }]
   }
 
   const steps = stepsOf(item)
   const results = steps.flatMap(({ id, result }) => (result ? { type: 'tool_result', tool_use_id: id, content: result.content, is_error: result.failed } : []))
   const messages: Msg[] = [
-    { uuid, role: 'assistant', content: steps.map(({ id, name, input }) => ({ type: 'tool_use', id, name, input })) },
+    { uuid, role: 'assistant', content: steps.map(({ id, name, input, hasDetails }) => ({ type: 'tool_use', id, name, input, hasDetails })) },
     { uuid: `${uuid}:result`, role: 'user', content: results }
   ]
 

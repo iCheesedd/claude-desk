@@ -6,7 +6,7 @@ import { Composer } from './Composer'
 import type { MenuItem } from './Menu'
 import { PaneBar } from './PaneBar'
 import { Stripe } from './Stripe'
-import { agentInfo, api, attempt, open, toast, toggleActivity, useStore, type Conv } from './store'
+import { agentInfo, api, attempt, can, open, toast, toggleActivity, useStore, type Conv } from './store'
 import { Tokens } from './Usage'
 import { totalOf } from '../../shared/usage'
 import { Md, TurnView } from './Transcript'
@@ -24,7 +24,8 @@ function Header({ conv, row, rows, pane }: { conv: Conv; row?: SessionRow; rows:
     setName(null)
     if (title && title !== row?.title) void attempt(() => api.rename(conv.id, title))
   }
-  const more: MenuItem[] = [
+  const agent = agentInfo(conv.agent)
+  const more: MenuItem[] = !can(agent, 'resumeCommand') ? [] : [
     {
       label: 'Copy resume command',
       disabled: !row,
@@ -41,7 +42,7 @@ function Header({ conv, row, rows, pane }: { conv: Conv; row?: SessionRow; rows:
       <div className="titles">
         {name === null ? (
           <h1>
-            <button className="title" disabled={!row} title="Rename" onClick={() => setName(row!.title)}>{row?.title ?? 'New conversation'}</button>
+            <button className="title" disabled={!row || !can(agent, 'rename')} title={can(agent, 'rename') ? 'Rename' : undefined} onClick={() => setName(row!.title)}>{row?.title ?? 'New conversation'}</button>
           </h1>
         ) : (
           <input
@@ -57,13 +58,13 @@ function Header({ conv, row, rows, pane }: { conv: Conv; row?: SessionRow; rows:
           />
         )}
         <div className="muted small">
-          {agents.length > 1 && <>{agentInfo(conv.agent).name} · </>}
+          {agents.length > 1 && <>{agent.name} · </>}
           {row && totalOf(row.usage) > 0 && <><Tokens usage={row.usage} /> · </>}
           {conv.cwd}
           {parent && <> · ⑂ forked from <button className="link" onClick={() => void attempt(() => open(parent.id))}>{parent.title}</button></>}
         </div>
       </div>
-      <button aria-pressed={showActivity} title={`Everything ${agentInfo(conv.agent).name} is doing (Ctrl+J)`} onClick={toggleActivity}>Activity</button>
+      <button aria-pressed={showActivity} title={`Everything ${agent.name} is doing (Ctrl+J)`} onClick={toggleActivity}>Activity</button>
     </PaneBar>
   )
 }

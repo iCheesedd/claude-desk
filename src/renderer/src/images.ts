@@ -1,13 +1,4 @@
-import type { Block, ImageBlock, ImageType } from '../../shared/types'
-
-/** How many images one message can hold. */
-export const MOST_IMAGES = 10
-
-/** Claude scales anything larger than this down to it, so sending more pixels gains nothing. */
-const LONGEST_SIDE = 2576
-
-/** Stays under 5 MB once written as base64, the strictest limit among the services that run Claude. */
-const MOST_BYTES = 3.75 * 1024 * 1024
+import type { Block, ImageBlock, ImageLimits, ImageType } from '../../shared/types'
 
 const JPEG_QUALITY = 0.85
 
@@ -18,9 +9,9 @@ export const isImage = (block: Block): block is ImageBlock => block.type === 'im
 export const imageAddress = (image: ImageBlock): string => `data:${image.source.media_type};base64,${image.source.data}`
 
 /**
- * Returns the kind of image in `file`, or nothing if Claude can't read it.
+ * Returns the kind of image in `file`, or nothing if it isn't one that can be sent.
  *
- * Goes by the first bytes, because Claude refuses an image whose name gives it the wrong type.
+ * Goes by the first bytes, because agents refuse an image whose name gives it the wrong type.
  */
 async function imageType(file: Blob): Promise<ImageType | undefined> {
   const start = String.fromCharCode(...new Uint8Array(await file.slice(0, 12).arrayBuffer()))
@@ -49,23 +40,23 @@ function redraw(picture: ImageBitmap, scale: number, type: ImageType): Promise<B
   return canvas.convertToBlob({ type, quality: JPEG_QUALITY })
 }
 
-/** Returns `file` as it is if Claude accepts its size, and otherwise a smaller copy. */
-async function fitForClaude(file: Blob, type: ImageType): Promise<{ data: Blob; type: ImageType }> {
+/** Returns `file` as it is if it is within `limits`, and otherwise a smaller copy. */
+async function fitWithin(limits: ImageLimits, file: Blob, type: ImageType): Promise<{ data: Blob; type: ImageType }> {
   const picture = await createImageBitmap(file)
 
   try {
-    let scale = Math.min(1, LONGEST_SIDE / Math.max(picture.width, picture.height))
-    if (scale === 1 && file.size <= MOST_BYTES) return { data: file, type }
+    let scale = Math.min(1, limits.longestSide / Math.max(picture.width, picture.height))
+    if (scale === 1 && file.size <= limits.mostBytes) return { data: file, type }
 
     // PNG keeps text in screenshots sharp, so it is tried before JPEG.
     if (type !== 'image/jpeg') {
       const sharp = await redraw(picture, scale, 'image/png')
-      if (sharp.size <= MOST_BYTES) return { data: sharp, type: 'image/png' }
+      if (sharp.size <= limits.mostBytes) return { data: sharp, type: 'image/png' }
     }
 
     for (;;) {
       const small = await redraw(picture, scale, 'image/jpeg')
-      if (small.size <= MOST_BYTES) return { data: small, type: 'image/jpeg' }
+      if (small.size <= limits.mostBytes) return { data: small, type: 'image/jpeg' }
       scale /= 1.5
     }
   } finally {
@@ -83,27 +74,27 @@ function toBase64(data: Blob): Promise<string> {
   })
 }
 
-/** Reads one image file. Throws a message for the user if it isn't usable. */
-async function readImage(file: File): Promise<ImageBlock> {
+/** Reads one image file, and makes it fit `limits`. Throws a message for the user if it isn't usable. */
+async function readImage(file: File, limits: ImageLimits): Promise<ImageBlock> {
   const type = await imageType(file).catch(() => undefined) // a folder can't be read
   if (!type) throw new Error(`${file.name} isn't a PNG, JPEG, GIF or WebP image.`)
 
-  const fitting = await fitForClaude(file, type).catch(() => {
+  const fitting = await fitWithin(limits, file, type).catch(() => {
     throw new Error(`${file.name} is damaged and can't be opened.`)
   })
 
   return { type: 'image', source: { type: 'base64', media_type: fitting.type, data: await toBase64(fitting.data) } }
 }
 
-/** Reads every usable image among `files`, and lists what was wrong with the others. */
-export async function readImages(files: File[]): Promise<{ images: ImageBlock[]; problems: string[] }> {
+/** Reads every usable image among `files`, makes each fit `limits`, and lists what was wrong with the others. */
+export async function readImages(files: File[], limits: ImageLimits): Promise<{ images: ImageBlock[]; problems: string[] }> {
   const images: ImageBlock[] = []
   const problems: string[] = []
 
   // One at a time, because large pictures need a lot of memory while they are open.
   for (const file of files) {
     try {
-      images.push(await readImage(file))
+      images.push(await readImage(file, limits))
     } catch (error) {
       problems.push((error as Error).message)
     }

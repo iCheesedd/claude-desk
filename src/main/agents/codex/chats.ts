@@ -1,7 +1,6 @@
 import { createReadStream } from 'node:fs'
 import { open, readFile, stat } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
-import { readShell } from '../../../shared/shell'
 import type { ChatRow, ForkOrigin } from '../../../shared/types'
 import { sumUsage, type Usage } from '../../../shared/usage'
 import { chatHolders } from './folder'
@@ -71,7 +70,7 @@ const lineageByChat = new Map<string, Lineage>()
 function firstLine(turn: CodexTurn | undefined): string | undefined {
   const content = turn?.items[0] && messagesFor(turn.id, turn.items[0], true)[0]?.content
   const text = typeof content === 'string' ? content : (content?.find((block) => block.type === 'text')?.text ?? '')
-  const command = readShell(text)?.command
+  const command = typeof content === 'string' ? undefined : content?.find((block) => block.type === 'command')?.command
 
   return (command ? `! ${command}` : text).trim().split('\n')[0].slice(0, LONGEST_TITLE) || undefined
 }

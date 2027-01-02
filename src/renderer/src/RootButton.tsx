@@ -9,7 +9,7 @@ export function RootButton(): React.JSX.Element {
   const recentRoots = useRecentRoots()
   const [menuAt, setMenuAt] = useState<MenuPoint | null>(null)
 
-  // Claude goes on working in chats of other roots, and may need an answer there.
+  // Agents go on working in chats of other roots, and may need an answer there.
   const waiting = Object.values(convs).filter((conv) => conv.asks.length > 0 && !isInRoot(conv.cwd, root))
   const otherRoots = recentRoots.filter((folder) => folder !== root)
 

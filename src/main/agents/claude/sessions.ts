@@ -4,10 +4,10 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { getSessionMessages, listSessions } from '@anthropic-ai/claude-agent-sdk'
-import { readShell } from '../../../shared/shell'
 import { sumUsage } from '../../../shared/usage'
 import type { Block, ChatRow, ForkOrigin, Msg } from '../../../shared/types'
 import { GrowingFile } from './lines'
+import { messageFrom, readShell } from './translate'
 import { usageByChat } from './usage'
 
 export const configDir = process.env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude')
@@ -133,11 +133,7 @@ export async function transcript(id: string): Promise<Msg[]> {
   const messages = await getSessionMessages(id)
   return messages
     .filter((m) => m.type !== 'system' && !m.parent_tool_use_id)
-    .map((m) => ({
-      uuid: m.uuid,
-      role: m.type as 'user' | 'assistant',
-      content: (m.message as { content: string | Block[] }).content
-    }))
+    .map((m) => messageFrom(m.uuid, m.type as 'user' | 'assistant', (m.message as { content: string | Block[] }).content))
 }
 
 /** Claude Code keeps the whole original file with each edit, so the change can be shown exactly. */

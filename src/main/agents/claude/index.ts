@@ -50,7 +50,8 @@ export function createClaude(emit: (event: AppEvent) => void): Agent {
         { value: 'plan', label: 'Plan only' },
         { value: 'auto', label: 'Auto' }
       ],
-      canMoveChats: true
+      // Claude scales larger images down to this size itself. 5 MB of base64 is the strictest limit among the services that run it.
+      images: { most: 10, longestSide: 2576, mostBytes: 3.75 * 1024 * 1024 }
     },
 
     listChats: () => sessionRows(runner.owns),
@@ -77,9 +78,11 @@ export function createClaude(emit: (event: AppEvent) => void): Agent {
     stopTask: (id, task) => runner.stopTask(id, task),
     taskOutput: (id, task) => runner.taskOutput(id, task),
 
-    processRoots: async () => new Map([...(await openSessions()), ...(await ownClaudes(runner.liveIds()))]),
-    wasLeftBehind,
-    readableCommand: withoutWrapper,
+    processes: {
+      processRoots: async () => new Map([...(await openSessions()), ...(await ownClaudes(runner.liveIds()))]),
+      wasLeftBehind,
+      readableCommand: withoutWrapper
+    },
     isBusy: runner.anyRunning,
     close: () => closeClaudes(runner)
   }

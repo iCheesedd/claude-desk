@@ -4,6 +4,11 @@ import type { Usage } from './usage'
 
 // What the window and the agents have in common. An agent translates its own format into this one.
 
+/** What an agent may be able to do besides the basics. Each is a function of `Agent`, which explains it. */
+export type AgentFeature =
+  | 'rename' | 'archive' | 'moveChat' | 'resumeCommand' | 'editDetails'
+  | 'capabilities' | 'setMode' | 'setModel' | 'reply' | 'stopTask' | 'taskOutput'
+
 /** Who an agent is, for the window. */
 export interface AgentInfo {
   id: string
@@ -11,10 +16,11 @@ export interface AgentInfo {
   name: string
   /** The program that runs its chats, such as "Claude Code". */
   program: string
-  /** How much it may do without asking. New chats start with the first. */
+  /** How much it may do without asking. New chats start with the first. Empty if there is nothing to choose. */
   modes: { value: string; label: string }[]
-  /** Whether its chats can be moved to another folder. */
-  canMoveChats: boolean
+  /** Absent if it can't be sent images. */
+  images?: ImageLimits
+  features: AgentFeature[]
 }
 
 export interface ForkOrigin {
@@ -51,10 +57,25 @@ export interface ImageBlock {
   source: { type: 'base64'; media_type: ImageType; data: string }
 }
 
+/** What an agent accepts as images. Larger ones are made smaller first. */
+export interface ImageLimits {
+  /** How many fit in one message. */
+  most: number
+  /** In pixels. */
+  longestSide: number
+  /** Before the image is written as base64, which takes a third more. */
+  mostBytes: number
+}
+
 /**
- * A part of a message: `text`, `thinking`, `image`, `tool_use` or `tool_result`.
+ * A part of a message. Its `type` is one of:
  *
- * A `tool_use` named `Edit` or `Write` offers to show the change, which `editDetails` then has to know.
+ * - `text`, `thinking` or `image`
+ * - `tool_use`: a step the agent takes. `toolSummary` and `ToolInput` know these names in `input`: `description`,
+ *   `command`, `file_path`, `content`, and `old_string` with `new_string`
+ * - `tool_result`: how the step `tool_use_id` went
+ * - `command`: a command that the user ran, with its `output` once it has ended
+ * - `notice`: something to know that nobody wrote, in `text`. With a `title` it is folded under that
  */
 export interface Block {
   type: string
@@ -64,9 +85,14 @@ export interface Block {
   id?: string
   name?: string
   input?: Record<string, unknown>
+  /** For a step that changed a file: whether `editDetails` can show the whole change. */
+  hasDetails?: boolean
   tool_use_id?: string
   content?: unknown
   is_error?: boolean
+  command?: string
+  output?: string
+  title?: string
 }
 
 export interface Msg {

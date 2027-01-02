@@ -4,12 +4,13 @@ import { existsSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { stripVTControlCharacters } from 'node:util'
 import { query, type HookCallback, type PermissionMode, type PermissionResult, type Query, type SDKMessage, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
-import { formatShell } from '../../../shared/shell'
+import { commandBlock } from '../../../shared/shell'
 import type { AppEvent, Block, Capabilities, PermissionReply, SendRequest } from '../../../shared/types'
 import { ActivityTracker } from './activity'
 import { moveChat } from './move'
 import { askKind, describeUpdate } from './permissions'
 import { claudeEnded, withoutWrapper } from './processes'
+import { formatShell, messageFrom } from './translate'
 import { canLimitMemory, limitForAgent, MemoryGroup, noteForAgent } from '../../memory'
 import { runShell, type ShellRun } from '../../shell'
 
@@ -86,9 +87,9 @@ export class Runner {
     const run = runShell(req.command, req.cwd, (text) => this.emit({ kind: 'shell-output', sessionId: req.sessionId, text }))
     this.shells.set(req.sessionId, run)
     try {
-      const text = formatShell(req.command, await run.done)
-      this.emit({ kind: 'message', sessionId: req.sessionId, message: { uuid: req.uuid, role: 'user', content: text } })
-      this.push({ ...req, text }, isLimited, false)
+      const result = await run.done
+      this.emit({ kind: 'message', sessionId: req.sessionId, message: { uuid: req.uuid, role: 'user', content: [commandBlock(req.command, result)] } })
+      this.push({ ...req, text: formatShell(req.command, result) }, isLimited, false)
     } finally {
       this.shells.delete(req.sessionId)
     }
@@ -246,7 +247,7 @@ export class Runner {
           kind: 'message',
           sessionId: id,
           supersedes: m.supersedes,
-          message: { uuid: m.uuid, role: 'assistant', content: m.message.content as unknown as Block[] }
+          message: messageFrom(m.uuid, 'assistant', m.message.content as unknown as Block[])
         })
         return
       case 'user':
@@ -254,7 +255,7 @@ export class Runner {
         this.emit({
           kind: 'message',
           sessionId: id,
-          message: { uuid: m.uuid, role: 'user', content: m.message.content as string | Block[] }
+          message: messageFrom(m.uuid, 'user', m.message.content as string | Block[])
         })
         return
       case 'result': {

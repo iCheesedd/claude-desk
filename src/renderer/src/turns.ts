@@ -1,8 +1,7 @@
-import { readShell } from '../../shared/shell'
 import type { Block, ImageBlock, Msg, SessionRow } from '../../shared/types'
 import { isImage } from './images'
 
-/** One prompt and everything Claude did in response. */
+/** One prompt and everything the agent did in response. */
 export interface Turn {
   key: string
   prompt?: string
@@ -16,30 +15,14 @@ export interface Turn {
 export const blocks = (m: Msg): Block[] =>
   typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : m.content
 
-const tag = (s: string, name: string): string | undefined =>
-  s.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`))?.[1].trim()
-
-/** Claude Code stores commands and bookkeeping as user messages. Sort those from real prompts. */
-export function readUserText(raw: string): { prompt?: string; notice?: string; shell?: Turn['shell'] } {
-  const shell = readShell(raw)
-  if (shell?.command) return { prompt: `!${shell.command}`, shell: { command: shell.command, output: shell.output } }
-  if (shell) return { notice: shell.output } // the terminal saves output as a separate message
-  const s = raw.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim()
-  if (!s || s.startsWith('<local-command-caveat>')) return {}
-  if (s.startsWith('[Request interrupted')) return { notice: 'Stopped' }
-  if (s.startsWith('<task-notification>')) return { notice: tag(s, 'summary') ?? 'Background task finished' }
-  if (s.startsWith('<local-command-stdout>')) return { notice: tag(s, 'local-command-stdout') }
-  if (s.startsWith('<command-')) return { prompt: `${tag(s, 'command-name') ?? ''} ${tag(s, 'command-args') ?? ''}`.trim() }
-  if (s.startsWith('This session is being continued from a previous conversation')) return { notice: s }
-  return { prompt: s }
-}
-
 export function buildTurns(msgs: Msg[]): Turn[] {
   const turns: Turn[] = []
   for (const m of msgs) {
     if (m.role === 'user') {
-      const text = blocks(m).filter((b) => b.type === 'text').map((b) => b.text ?? '').join('\n')
-      const { prompt, shell } = readUserText(text)
+      const command = blocks(m).find((b) => b.type === 'command')
+      const text = blocks(m).filter((b) => b.type === 'text').map((b) => b.text ?? '').join('\n').trim()
+      const prompt = (command ? `!${command.command}` : text) || undefined
+      const shell = command && { command: command.command!, output: command.output }
       const images = blocks(m).filter(isImage)
       if (prompt || images.length) {
         turns.push({ key: m.uuid, prompt, images, shell, msgs: [m] })

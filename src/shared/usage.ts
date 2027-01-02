@@ -1,4 +1,4 @@
-/** Tokens used, split the way Claude Code records them. */
+/** Tokens used. Agents that don’t tell some of these apart leave them at 0. */
 export interface Usage {
   input: number
   cacheWrite: number

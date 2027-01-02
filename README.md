@@ -207,6 +207,7 @@ Ctrl+P open file · Ctrl+Shift+F search in files · Ctrl+S save · Ctrl+W close 
   - `lines.ts`: reads long conversations a piece at a time, and then only what was added
   - `activity.ts`, `processes.ts`: what Claude is doing, and which processes are its own
   - `move.ts`: moves a conversation to another folder
+  - `translate.ts`: turns Claude's messages into the app's own
 - `src/main/agents/codex/`: everything specific to Codex
   - `server.ts`, `connection.ts`, `protocol.ts`: talk to Codex
   - `chat.ts`, `questions.ts`, `modes.ts`: run live conversations, and what Codex may do in them
@@ -248,11 +249,15 @@ also listed in the Split menu and in the menu of each folder. Otherwise, open it
 Claude and Codex are included. To add another agent:
 
 1. Make a folder for it in `src/main/agents/`, with a function that returns an `Agent`. `agent.ts` explains each part.
-2. Translate its messages into the types in `src/shared/types.ts`. The window draws only those, and never imports an agent's library.
+   Only listing and reading chats, sending, stopping and closing are needed.
+2. Translate its messages into the types in `src/shared/types.ts`. The window draws only those, and knows nothing about
+   any agent.
 3. Add it to the list in `src/main/index.ts`. Offer it only if it is installed, as Codex does.
+4. Add what else it can do, such as renaming or archiving, one function at a time. The window offers what is there, and
+   leaves out the rest.
 
-Its conversations are then listed beside Claude's. There is no way yet to choose an agent for a new conversation: it uses the
-agent of the one you have open, or else the first in the list.
+Its conversations are then listed beside the others, **New** and **+** offer it, and Settings can make it the one for new
+conversations.
 
 ## License
 

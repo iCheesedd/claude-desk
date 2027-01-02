@@ -3,9 +3,9 @@ import { parseShell } from '../../shared/shell'
 import { colourOn, useChatColour } from './chatColours'
 import { baseName } from './editor/tabs'
 import { ImageRow } from './ImageRow'
-import { MOST_IMAGES, pastedImages, readImages } from './images'
+import { pastedImages, readImages } from './images'
 import { Stripe } from './Stripe'
-import { addImages, agentInfo, attempt, clearDraft, getState, removeImage, send, setDraft, setMode, setModel, startNew, stop, toggleActivity, toast, unqueue, useStore, type Conv } from './store'
+import { addImages, agentInfo, attempt, can, clearDraft, getState, removeImage, send, setDraft, setMode, setModel, startNew, stop, toggleActivity, toast, unqueue, useStore, type Conv } from './store'
 
 export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): React.JSX.Element {
   const { rows, caps: allCaps, activity, showActivity, composeTick } = useStore()
@@ -13,7 +13,7 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
   const colour = useChatColour(conv.id, conv.cwd, rows)
   const agent = agentInfo(conv.agent)
   const caps = allCaps[agent.id] ?? { models: [], commands: [] }
-  const hasCommands = allCaps[agent.id]?.commands.length !== 0 // expected until the agent has answered
+  const hasCommands = can(agent, 'capabilities') && allCaps[agent.id]?.commands.length !== 0 // expected until the agent has answered
   const background = activity[conv.id]?.tasks.filter((t) => t.background && t.status === 'running').length ?? 0
   const ref = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -34,14 +34,17 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
 
   /** Attaches the images among `files` to this message, and says so if any can't be used. */
   const attach = async (files: File[]): Promise<void> => {
+    const limits = agent.images
+    if (!limits) return toast(`${agent.name} can’t be sent images.`)
+
     setFilesBeingRead((count) => count + files.length)
-    const { images, problems } = await readImages(files)
+    const { images, problems } = await readImages(files, limits)
     setFilesBeingRead((count) => count - files.length)
 
     // Another paste may have finished meanwhile, so count what is there now.
     const attached = getState().convs[conv.id]?.images.length ?? 0
-    const room = Math.max(0, MOST_IMAGES - attached)
-    if (images.length > room) problems.push(`A message can hold ${MOST_IMAGES} images, so the rest were left out.`)
+    const room = Math.max(0, limits.most - attached)
+    if (images.length > room) problems.push(`A message can hold ${limits.most} images, so the rest were left out.`)
 
     addImages(conv.id, images.slice(0, room))
     if (problems.length) toast(problems.join(' '))
@@ -129,14 +132,18 @@ export function Composer({ conv, focused }: { conv: Conv; focused: boolean }): R
         }}
       />
       <div className="composer-bar">
-        <select aria-label="Permission mode" value={conv.mode} onChange={(e) => setMode(conv.id, e.target.value)}>
-          {agent.modes.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-          {!agent.modes.some((mode) => mode.value === conv.mode) && <option value={conv.mode}>{conv.mode}</option>}
-        </select>
-        <select aria-label="Model" value={conv.model} onChange={(e) => setModel(conv.id, e.target.value)}>
-          <option value="">Default model</option>
-          {caps.models.filter((m) => m.value !== 'default').map((m) => <option key={m.value} value={m.value}>{m.displayName}</option>)}
-        </select>
+        {agent.modes.length > 0 && (
+          <select aria-label="Permission mode" value={conv.mode} onChange={(e) => setMode(conv.id, e.target.value)}>
+            {agent.modes.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            {!agent.modes.some((mode) => mode.value === conv.mode) && <option value={conv.mode}>{conv.mode}</option>}
+          </select>
+        )}
+        {can(agent, 'capabilities') && (
+          <select aria-label="Model" value={conv.model} onChange={(e) => setModel(conv.id, e.target.value)}>
+            <option value="">Default model</option>
+            {caps.models.filter((m) => m.value !== 'default').map((m) => <option key={m.value} value={m.value}>{m.displayName}</option>)}
+          </select>
+        )}
         {shell && <span className="muted shell-hint" title={conv.cwd}>Runs on your computer in {conv.cwd}</span>}
         <span className="spacer" />
         {background > 0 && <button title="Show what is running" onClick={() => showActivity || toggleActivity()}>{background} in background</button>}
